@@ -244,6 +244,12 @@ def models(config):
     for model in manifest:
         path = target/model['filename']
         if not path.is_file() or sha(path) != model['sha256']:
+            if model.get('architecture') == 'pdl1_flat_5class':
+                raise ValueError(
+                    'PD-L1 Stomach requires the current 5-class model '
+                    '(pdl1_flat_5class). Replace the old 7-class or mismatched '
+                    'PDL1_ST_CPS_detection.pt in the selected model folder: '+str(path)
+                )
             raise ValueError('Missing or damaged model in the selected model folder: '+str(path))
     print('All 11 model files verified in the selected folder.')
 

@@ -13,7 +13,9 @@
   },
   {
     "filename": "PDL1_ST_CPS_detection.pt",
-    "sha256": "d3798d11b434814362f75baab62c1d0ae2633f79dbaaac7b28618be0af751cb3"
+    "sha256": "682d05676e1791ad10cf030ed69ba66d3fbad3456dd9558c9e6cb32b09cbb106",
+    "architecture": "pdl1_flat_5class",
+    "num_classes": 5
   },
   {
     "filename": "PDL1_TPS_detection.pt",
