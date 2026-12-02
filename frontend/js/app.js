@@ -279,11 +279,12 @@ if ($mousePosOverlay) {
 
 // AI Analysis topic/model switching.
 const $quantiModelBar = document.querySelector('.quanti-model-bar');
+const $aiTopicBar = document.querySelector('.ai-analysis-group .ai-topic-bar');
+const $aiDefaultEmpty = document.querySelector('#ai-default-empty');
 
 function _setActiveAiContent(str_tab_id) {
     document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-    const el_content = document.getElementById(str_tab_id);
-    if (el_content) el_content.classList.add('active');
+    if (str_tab_id) document.getElementById(str_tab_id)?.classList.add('active');
 }
 
 function _setActiveQuantiTab(str_tab_id) {
@@ -300,25 +301,26 @@ function _setActiveAiTopic(str_topic, str_tab_id = '') {
     if ($quantiModelBar) $quantiModelBar.hidden = str_topic !== 'quanti';
 
     if (str_topic === 'quanti') {
-        const str_next_tab = str_tab_id || document.querySelector('.quanti-model-bar .tab-btn.active')?.dataset.tab || 'hne-tab';
+        const str_next_tab = str_tab_id
+            || $quantiModelBar.querySelector('.tab-btn.active:not([hidden])')?.dataset.tab
+            || $quantiModelBar.querySelector('.tab-btn:not([hidden])')?.dataset.tab;
         _setActiveQuantiTab(str_next_tab);
         return;
     }
 
-    const str_next_tab = str_tab_id || document.querySelector(`.ai-topic-btn[data-ai-topic="${str_topic}"]`)?.dataset.tab || 'vs-tab';
-    _setActiveAiContent(str_next_tab);
+    _setActiveAiContent(str_tab_id);
 }
 
 document.querySelectorAll('.ai-topic-btn').forEach(btn => {
     btn.addEventListener('click', () => {
-        if (btn.disabled) return;
+        if (btn.disabled || btn.hidden) return;
         _setActiveAiTopic(btn.dataset.aiTopic || 'virtualstain', btn.dataset.tab || '');
     });
 });
 
 document.querySelectorAll('.quanti-model-bar .tab-btn').forEach(btn => {
     btn.addEventListener('click', () => {
-        if (btn.disabled) return;
+        if (btn.disabled || btn.hidden) return;
         _setActiveAiTopic('quanti', btn.dataset.tab);
     });
 });
@@ -339,14 +341,6 @@ const AI_MODEL_HELP = {
     'ihc-tab': {
         title: 'Quanti IHC - HER2 / ER / PR / KI-67',
         body: 'Classifies IHC-positive and IHC-negative result cells for marker-specific scoring. HER2 is summarized from intensity classes, ER/PR use Allred-style proportion and intensity scoring, and KI-67 reports a labeling index based on positive over total counted cells.',
-    },
-    'dx-tab': {
-        title: 'Dx',
-        body: 'Diagnostic AI models can be added here.',
-    },
-    'px-tab': {
-        title: 'Px',
-        body: 'Prognostic or predictive AI models can be added here.',
     },
 };const $aiHelpIcon = document.querySelector('#ai-help-icon');
 let _aiHelpTooltip = null;
@@ -583,13 +577,13 @@ if ($btnNdpColor) {
     });
 }
 
-function onSlideLoaded(slideId, slideInfo, filename) {
+function onSlideLoaded(slideId, slideInfo, filename, slidePath) {
     for (const str_key of ['clinical-info', 'same-case', 'user-edit-list', 'user-edit-load', 'folder-config']) {
         _abortLatestRead(str_key);
     }
     _exitMultiView(false);
     currentSlideId = slideId;
-    currentSlideInfo = { ...(slideInfo || {}), filename: filename || slideInfo?.filename || '' };
+    currentSlideInfo = { ...slideInfo, filename: filename || slideInfo?.filename || '', browsePath: slidePath };
 
     _stickyAddClassId = null;
     _hideStickyHud();
@@ -599,31 +593,7 @@ function onSlideLoaded(slideId, slideInfo, filename) {
     _updateNdpColorToggleVisibility(slideInfo);
     setStatus(`Loaded: ${slideInfo.dimensions[0]}x${slideInfo.dimensions[1]} (${slideInfo.level_count} levels)`);
 
-    // Enable AI controls after a slide is loaded.
-    $btnDetect.disabled = false;
-    $btnVsMembrane.disabled = false;
-    if ($btnPdScore) $btnPdScore.disabled = false;
-    if ($btnIhcHer2) $btnIhcHer2.disabled = false;
-    if ($btnIhcErPr) $btnIhcErPr.disabled = false;
-    if ($btnIhcKi67) $btnIhcKi67.disabled = false;
-    $btnInfo.disabled = false;
-    if ($btnSameCase) $btnSameCase.disabled = false;
-    document.querySelectorAll('.toggle-btn').forEach(b => b.disabled = false);
-    document.querySelectorAll('input[name="tissue-type"], input[name="pd-tissue-type"]').forEach(el => {
-        el.disabled = false;
-    });
-
-    if (!_isViewerRole()) {
-        _applyFolderAiRestrictions(currentBrowsePath);
-    }
-
-    viewer.canEditDetectionResults = _canEditAiDetections();
-    if (_isViewerRole()) {
-        _applyViewerRoleRestrictions();
-    }
-    if (_isLabelerRole()) {
-        _applyLabelerRoleRestrictions();
-    }
+    _enableActiveSlideControls();
 
     viewer.loadSlide(slideId, currentSlideInfo);
 
@@ -644,34 +614,71 @@ function onSlideLoaded(slideId, slideInfo, filename) {
     setProgress(0);
 }
 
-function _restoreManualAiControls() {
-    $btnDetect.disabled = false;
-    $btnVsMembrane.disabled = false;
-    if ($btnPdScore) $btnPdScore.disabled = false;
-    if ($btnIhcHer2) $btnIhcHer2.disabled = false;
-    if ($btnIhcErPr) $btnIhcErPr.disabled = false;
-    if ($btnIhcKi67) $btnIhcKi67.disabled = false;
-    document.querySelectorAll('input[name="tissue-type"], input[name="pd-tissue-type"]').forEach(el => {
-        el.disabled = false;
-    });
-    document.querySelectorAll('.ai-topic-btn, .tab-btn[data-tab], .tab-content').forEach(el => {
-        el.style.display = '';
-    });
-    if ($quantiModelBar && !document.querySelector('.ai-topic-btn.active[data-ai-topic="quanti"]')) {
-        $quantiModelBar.hidden = true;
-    }
-    if (!document.querySelector('.ai-topic-btn.active')) {
-        _setActiveAiTopic('virtualstain', 'vs-tab');
-    } else if (!document.querySelector('.ai-analysis-group .tab-content.active')) {
-        const activeTopic = document.querySelector('.ai-topic-btn.active');
-        _setActiveAiTopic(activeTopic.dataset.aiTopic || 'virtualstain', activeTopic.dataset.tab || '');
-    }
-}
+const DEFAULT_AI_TISSUE_MODELS = {
+    'tissue-type': 'Quanti HE',
+    'pd-tissue-type': 'Quanti PD-L1',
+};
+const DEFAULT_AI_LEGACY_MODELS = new Map([
+    ['HE-Fit', 'Quanti HE'],
+    ['PD-Score', 'Quanti PD-L1'],
+    ['Precise-IHC', 'Quanti IHC'],
+    ['VS-IHC', 'VS IHC'],
+]);
 
-async function _applyFolderAiRestrictions(strFolderPath) {
-    if (_isViewerRole()) return;
-    void strFolderPath;
-    _restoreManualAiControls();
+function _renderProjectDefaultAi() {
+    const path = currentSlideInfo?.browsePath ?? currentBrowsePath;
+    const projectName = String(path).split('/').filter(Boolean)[0];
+    const project = _projectListCache.find(item => (item.path || item.name) === projectName);
+    const tasks = project?.info?.project_ai_enabled ? project.info.project_ai_tasks || [] : [];
+    const models = new Map();
+    const resolutions = new Set();
+    for (const task of tasks) {
+        const model = DEFAULT_AI_LEGACY_MODELS.get(task.model) ?? task.model;
+        if (!models.has(model)) models.set(model, new Set());
+        models.get(model).add(task.variant);
+        if (model === 'VS IHC' && task.variant === 'ihc_membrane') {
+            resolutions.add(Number(task.target_mpp ?? 2));
+        }
+    }
+
+    const visibleTabs = new Set();
+    for (const [name, model] of Object.entries(DEFAULT_AI_TISSUE_MODELS)) {
+        const radios = [...document.querySelectorAll(`.ai-analysis-group input[name="${name}"]`)];
+        const allowed = radios.filter(input => {
+            const visible = models.get(model)?.has(input.value) ?? false;
+            input.closest('label').hidden = !visible;
+            if (!visible) input.checked = false;
+            return visible;
+        });
+        if (allowed.length) {
+            visibleTabs.add(allowed[0].closest('.tab-content').id);
+            if (!allowed.some(input => input.checked)) allowed[0].checked = true;
+        }
+    }
+
+    const markers = [[$btnIhcHer2, 'HER2'], [$btnIhcErPr, 'ER_PR'], [$btnIhcKi67, 'KI_67']];
+    for (const [button, marker] of markers) {
+        button.hidden = !models.get('Quanti IHC')?.has(marker);
+        if (!button.hidden) visibleTabs.add('ihc-tab');
+    }
+
+    _setProjectVsResolutions(resolutions);
+    if (_vsMppChoices.length) visibleTabs.add('vs-tab');
+    const quantiTabs = [...$quantiModelBar.querySelectorAll('.tab-btn')];
+    for (const tab of quantiTabs) tab.hidden = !visibleTabs.has(tab.dataset.tab);
+    const topics = [...$aiTopicBar.querySelectorAll('.ai-topic-btn')];
+    for (const topic of topics) {
+        topic.hidden = topic.dataset.aiTopic === 'quanti'
+            ? quantiTabs.every(tab => tab.hidden)
+            : !visibleTabs.has(topic.dataset.tab);
+    }
+
+    $aiTopicBar.hidden = visibleTabs.size === 0;
+    $aiHelpIcon.hidden = $aiTopicBar.hidden;
+    $aiDefaultEmpty.hidden = !$aiTopicBar.hidden;
+    const nextTopic = topics.find(topic => !topic.hidden && topic.classList.contains('active'))
+        || topics.find(topic => !topic.hidden);
+    _setActiveAiTopic(nextTopic?.dataset.aiTopic || '', nextTopic?.dataset.tab);
 }
 
 function _applyViewerRoleRestrictions() {
@@ -2847,7 +2854,7 @@ function _enableActiveSlideControls() {
     document.querySelectorAll('input[name="tissue-type"], input[name="pd-tissue-type"]').forEach((input) => {
         input.disabled = false;
     });
-    if (!_isViewerRole()) _applyFolderAiRestrictions(currentBrowsePath);
+    _renderProjectDefaultAi();
     viewer.canEditDetectionResults = _canEditAiDetections();
     if (_isViewerRole()) _applyViewerRoleRestrictions();
     if (_isLabelerRole()) _applyLabelerRoleRestrictions();
@@ -3154,7 +3161,7 @@ async function _openMultiView(slides = []) {
             );
             if (openSeq !== _multiViewOpenSeq) return;
             if (!info?.exists) throw new Error('Slide is unavailable.');
-            const slideInfo = { ...info, filename: slide.filename };
+            const slideInfo = { ...info, filename: slide.filename, browsePath: slide.path || '' };
             pane.slideInfo = slideInfo;
             pane.viewer.setColorCorrectionEnabled(!!api.shouldUseNdpMatch?.(slideInfo));
             pane.viewer.loadSlide(info.slide_id, slideInfo);
@@ -4465,6 +4472,7 @@ async function loadProjectList() {
         const data = await api.listProjects({ signal: controller.signal });
         const list_projects = data.projects || [];
         _projectListCache = list_projects;
+        _renderProjectDefaultAi();
         const currentProject = _getCurrentProjectName();
         $projectSelect.innerHTML = '';
         for (const project of list_projects) {
@@ -4491,6 +4499,7 @@ async function loadProjectList() {
         if (_isAbortError(err)) return _projectListCache;
         console.warn('Project list load failed:', err);
         _projectListCache = [];
+        _renderProjectDefaultAi();
         return [];
     } finally {
         _finishLatestRead('project-list', controller);
@@ -4821,6 +4830,7 @@ if ($projectGateAdditional) {
 }
 
 async function loadSlideList() {
+    _renderProjectDefaultAi();
     const int_request_seq = ++_slideListRequestSeq;
     const str_request_path = currentBrowsePath;
     const controller = _beginLatestRead('slide-list');
@@ -5281,7 +5291,7 @@ async function openSavedSlide(filename, itemEl, slidePath = currentBrowsePath) {
         if (info.exists) {
             $slideList.querySelectorAll('.slide-list-item').forEach(el => el.classList.remove('active'));
             if (itemEl) itemEl.classList.add('active');
-            onSlideLoaded(info.slide_id, info, filename);
+            onSlideLoaded(info.slide_id, info, filename, slidePath);
         }
     } catch (err) {
         if (err?.name === 'AbortError') return;
@@ -5677,7 +5687,8 @@ $btnViewGrid.addEventListener('click', () => {
 
 async function startVirtualStain(stainType) {
     if (_blockViewerAction()) return;
-    if (!currentSlideId) return;
+    const targetMpp = _vsMppFromSlider();
+    if (!currentSlideId || targetMpp === undefined) return;
     const str_key = 'vs-' + stainType;
     if (await _maybeCancelRunning(str_key)) return;
 
@@ -5695,8 +5706,6 @@ async function startVirtualStain(stainType) {
     const roiAnns = viewer.annotations.filter(a =>
         a.visible && a.type !== 'point' && a.coordinates.length >= 3);
     const roiPolygons = roiAnns.length > 0 ? roiAnns.map(a => a.coordinates) : null;
-
-    const targetMpp = _vsMppFromSlider();
 
     try {
         const { task_id } = await api.startVirtualStain(currentSlideId, stainType, roiPolygons, targetMpp);
@@ -5774,24 +5783,35 @@ function onVirtualStainComplete(result) {
     setStatus(`Virtual staining complete - ${tc}/${tot} tissue patches`);
 }
 
-const VS_MPP_VALUES = [4.0, 2.0, 1.0, 0.5];
-const VS_MPP_LABELS = [
-    '4.0 µm/px (x2.5)',
-    '2.0 µm/px (x5)',
-    '1.0 µm/px (x10)',
-    '0.5 µm/px (x20)',
-];
-function _vsMppFromSlider() {
-    const el = document.querySelector('#vs-target-mpp');
-    const idx = el ? parseInt(el.value, 10) : 1;
-    return VS_MPP_VALUES[idx] ?? 2.0;
-}
 const $vsMppSlider = document.querySelector('#vs-target-mpp');
 const $vsMppLabel = document.querySelector('#vs-mpp-label');
-$vsMppSlider?.addEventListener('input', () => {
-    const idx = parseInt($vsMppSlider.value, 10);
-    if ($vsMppLabel) $vsMppLabel.textContent = VS_MPP_LABELS[idx] || '';
-});
+const $vsMppTicks = document.querySelector('#vs-mpp-ticks');
+let _vsMppChoices = [];
+
+function _vsMppFromSlider() {
+    return _vsMppChoices[Number($vsMppSlider.value)]?.value;
+}
+
+function _updateVsMppLabel() {
+    $vsMppLabel.textContent = _vsMppChoices[Number($vsMppSlider.value)]?.label ?? '';
+}
+
+function _setProjectVsResolutions(resolutions) {
+    const previous = _vsMppFromSlider();
+    _vsMppChoices = VS_MPP_CHOICES.filter(choice => resolutions.has(choice.value));
+    const selection = previous ?? 2;
+    $vsMppSlider.max = String(Math.max(0, _vsMppChoices.length - 1));
+    $vsMppSlider.value = String(Math.max(0, _vsMppChoices.findIndex(choice => choice.value === selection)));
+    $vsMppSlider.hidden = $vsMppTicks.hidden = _vsMppChoices.length < 2;
+    $vsMppTicks.replaceChildren(..._vsMppChoices.map(choice => {
+        const tick = document.createElement('span');
+        tick.textContent = choice.label.split(' ')[0];
+        return tick;
+    }));
+    _updateVsMppLabel();
+}
+
+$vsMppSlider.addEventListener('input', _updateVsMppLabel);
 
 $btnVsMembrane?.addEventListener('click', () => startVirtualStain('ihc_membrane'));
 
