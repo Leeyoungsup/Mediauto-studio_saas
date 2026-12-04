@@ -43,3 +43,51 @@ test('annotation client carries revisions and preserves edits on conflicts', asy
         globalThis.fetch = previousFetch;
     }
 });
+
+test('patch ZIP actions request distinct routes and keep distinct filenames', async () => {
+    const previousStorage = globalThis.localStorage;
+    const previousFetch = globalThis.fetch;
+    const previousDocument = globalThis.document;
+    const downloads = [];
+    globalThis.localStorage = {
+        getItem: key => key === 'token_expires' ? String(Date.now() + 3600000) : '',
+    };
+    globalThis.document = {
+        body: { appendChild() {} },
+        createElement() {
+            return { click() { downloads.push(this.download); }, remove() {} };
+        },
+    };
+    try {
+        const source = await readFile(new URL('../js/api.js', import.meta.url), 'utf8');
+        const { api } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
+        const project = '병리';
+        const projectUrl = `/api/cell-annotation/projects/${encodeURIComponent(project)}`;
+        globalThis.fetch = async url => {
+            assert.equal(url, `${projectUrl}/selected-ai-export`);
+            return new Response('AI zip');
+        };
+        const ai = await api.downloadSelectedAiCellPatches(project);
+        assert.equal(ai.filename, '병리_selected_ai_cell_patches.zip');
+
+        const completed = '병리_termination_completed_cell_patches.zip';
+        globalThis.fetch = async url => {
+            assert.equal(url, `${projectUrl}/termination-export`);
+            return new Response('completed zip', {
+                headers: { 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(completed)}` },
+            });
+        };
+        assert.deepEqual(await api.downloadTerminationCompletedCellPatches(project), { filename: completed });
+
+        globalThis.fetch = async url => {
+            assert.equal(url, `${projectUrl}/selected-ai-export`);
+            return new Response('Not Found', { status: 404 });
+        };
+        await assert.rejects(api.downloadSelectedAiCellPatches(project), /Not Found/);
+        assert.deepEqual(downloads, [ai.filename, completed]);
+    } finally {
+        globalThis.localStorage = previousStorage;
+        globalThis.fetch = previousFetch;
+        globalThis.document = previousDocument;
+    }
+});

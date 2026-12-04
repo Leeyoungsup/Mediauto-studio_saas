@@ -743,6 +743,31 @@
         await loadFolderTree();
     }
 
+    async function moveSlidesToTop(project, button) {
+        const projectName = project.info?.title || project.name;
+        if (!confirm(`Move slides from all subfolders of "${projectName}" to the project top level? Slides with duplicate names will stay in their folders.`)) return;
+        button.disabled = true;
+        button.textContent = 'Moving…';
+        try {
+            const { moved, skipped } = await postForm('/slides/project/move-slides-to-top', {
+                name: project.path || project.name,
+            });
+            const summary = [`Moved ${moved.length} slide(s).`];
+            if (skipped.length) {
+                summary.push(`Skipped ${skipped.length} slide(s).`);
+                summary.push(...skipped.slice(0, 10).map(item => `${item.path} · ${item.reason}`));
+                if (skipped.length > 10) summary.push(`And ${skipped.length - 10} more.`);
+            }
+            await loadFolderTree();
+            alert(summary.join('\n'));
+        } catch (err) {
+            alert(err.message);
+        } finally {
+            button.disabled = false;
+            button.textContent = 'Move Slides to Top Level';
+        }
+    }
+
     // ── Load dashboard ──
     async function loadDashboard() {
         try {
@@ -832,6 +857,14 @@
                 editBtn.textContent = 'Info';
                 editBtn.addEventListener('click', () => openProjectDialog('edit', project));
                 actions.appendChild(editBtn);
+                if (project.folder_count > 0) {
+                    const moveBtn = document.createElement('button');
+                    moveBtn.type = 'button';
+                    moveBtn.className = 'project-mini-btn';
+                    moveBtn.textContent = 'Move Slides to Top Level';
+                    moveBtn.addEventListener('click', () => moveSlidesToTop(project, moveBtn));
+                    actions.appendChild(moveBtn);
+                }
             }
             if (canDeleteProjects()) {
                 const deleteBtn = document.createElement('button');

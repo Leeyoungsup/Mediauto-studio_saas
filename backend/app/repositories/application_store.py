@@ -13,6 +13,7 @@ import re
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, AsyncIterator
 
 from sqlalchemy import cast, delete, func, select
@@ -218,6 +219,43 @@ def _natural_keys(str_collection: str, dict_doc: dict) -> tuple[str, str]:
         ])
         return str_key, str(dict_doc.get("str_user_id", ""))
     return str(dict_doc.get("_id", "")), ""
+
+
+async def relocate_slide_documents(
+    source_folder: str, destination_folder: str, filename: str,
+    source_id: str, destination_id: str, destination_file: str,
+    moved_paths: dict[str, str],
+) -> None:
+    """Update the slide and its annotation records in one PostgreSQL transaction."""
+    slide_query = {"str_rel_path": source_folder, "str_filename": filename}
+    destination_query = {"str_rel_path": destination_folder, "str_filename": filename}
+    collections = ("slides", "annotation_required_regions", "patch_annotation_status",
+                   "patch_cell_annotations", "user_ai_edits")
+    async with get_postgres_session() as session:
+        slides = PostgresDocumentCollection("slides")
+        if await session.scalar(slides._candidate_statement(destination_query)):
+            raise FileExistsError("A slide record already exists at the destination")
+        for collection in collections:
+            store = PostgresDocumentCollection(collection)
+            if collection != "slides" and await session.scalar(
+                store._candidate_statement({"str_slide_id": destination_id}).limit(1)
+            ):
+                raise FileExistsError("Slide data already exists at the destination")
+            query = slide_query if collection == "slides" else {"str_slide_id": source_id}
+            rows = await session.scalars(store._candidate_statement(query).with_for_update())
+            for row in rows:
+                document = decode_document_value(row.dict_document)
+                document["str_slide_id"] = destination_id
+                if collection == "slides":
+                    document.update(str_rel_path=destination_folder, str_full_path=destination_file)
+                if collection == "user_ai_edits" and document.get("str_file_path"):
+                    old_path = document["str_file_path"]
+                    new_path = moved_paths.get(str(Path(old_path).resolve()))
+                    if new_path:
+                        document["str_file_path"] = new_path
+                row.str_natural_key, row.str_secondary_key = _natural_keys(collection, document)
+                row.dict_document = encode_document_value(document)
+                row.dt_updated_at = datetime.now(timezone.utc)
 
 
 def _new_document_from_upsert(dict_filter: dict, dict_update: dict) -> dict:

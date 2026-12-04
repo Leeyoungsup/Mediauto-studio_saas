@@ -778,18 +778,34 @@ def _remove_temporary_export(path: str) -> None:
         pass
 
 
+@router.get("/projects/{project_path}/selected-ai-export")
+async def download_selected_ai_cell_patches(
+    project_path: str,
+    dict_user: dict = Depends(get_current_user),
+):
+    return await _download_cell_patch_zip(project_path, dict_user, "selected_ai")
+
+
 @router.get("/projects/{project_path}/termination-export")
 async def download_termination_completed_cell_patches(
     project_path: str,
     dict_user: dict = Depends(get_current_user),
     mode: Literal["completed", "selected_ai"] = "completed",
 ):
-    """Download completed annotations or selected patches with AI-only labels.
+    # Continue serving the mode parameter used by earlier clients.
+    return await _download_cell_patch_zip(project_path, dict_user, mode)
+
+
+async def _download_cell_patch_zip(
+    project_path: str, dict_user: dict, mode: Literal["completed", "selected_ai"],
+):
+    """Download completed annotations or selected unfinished patches with AI-only labels.
 
     AI patch exports require the admin role; completed exports retain the
     admin login ID restriction. Saved annotations and review status are unchanged.
     """
     selected_ai = mode == "selected_ai"
+    termination_filter = {"$ne": "completed"} if selected_ai else "completed"
     str_login_id = str(dict_user.get("str_login_id") or "").strip().lower()
     if selected_ai:
         if dict_user.get("str_role") != UserRole.ADMIN.value:
@@ -834,7 +850,7 @@ async def download_termination_completed_cell_patches(
                 patches = await db.patch_annotation_status.find(
                     {
                         "str_slide_id": slide_id,
-                        **({} if selected_ai else {"str_termination_status": "completed"}),
+                        "str_termination_status": termination_filter,
                         "str_status": {"$ne": "not_required"},
                     },
                     {"_id": 0},
@@ -906,7 +922,7 @@ async def download_termination_completed_cell_patches(
                     manifest["total_patches"] += len(slide_manifest["patches"])
 
             if selected_ai and not manifest["total_patches"]:
-                raise HTTPException(404, "No selected patches to export")
+                raise HTTPException(404, "No selected patches with incomplete Termination to export")
             archive.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
     except Exception:
         _remove_temporary_export(temp_zip_path)

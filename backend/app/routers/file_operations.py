@@ -1,22 +1,141 @@
 """Slide file management endpoints."""
 
 import asyncio
+from collections import Counter
+from errno import EXDEV
 import json
+import os
 import shutil
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 
 from app import slide_store, tile_generator
-from app.auth import get_current_user, require_not_viewer
+from app.ai_pipelines.task_state import _tasks, _tasks_lock
+from app.auth import get_current_user, require_not_viewer, require_role
 from app.config import settings
+from app.database import is_db_connected
 from app.dicom_slide import cleanup_dicom_archive_cache
+from app.models import UserRole
 from app.path_utils import safe_filename, safe_subpath
+from app.repositories.application_store import relocate_slide_documents
 from app.slide_identity import slide_cache_key
 from app.slide_manager import slide_manager
 
 
 router = APIRouter(dependencies=[Depends(require_not_viewer)])
+_project_slide_move_lock = asyncio.Lock()
+
+
+def _flatten_candidates(project: Path) -> dict[Path, str]:
+    slides = {}
+    multipart_folders = set()
+    for root, directories, filenames in os.walk(project):
+        directory = Path(root)
+        # A MIRAX companion folder belongs to its slide and moves with it.
+        mirax_folders = {Path(name).stem for name in filenames if Path(name).suffix.lower() == ".mrxs"}
+        directories[:] = [name for name in directories
+                          if not name.startswith((".", "_chunks_"))
+                          and name not in mirax_folders
+                          and not (directory / name).is_symlink()]
+        if any(Path(name).suffix.lower() in {".vms", ".vmu"} for name in filenames):
+            multipart_folders.add(directory)
+        if directory == project:
+            continue
+        has_external_dependencies = directory in multipart_folders or any(
+            parent in multipart_folders for parent in directory.parents
+        )
+        for name in filenames:
+            source = directory / name
+            if not name.startswith(".") and source.suffix.lower() in settings.SUPPORTED_EXTENSIONS:
+                if not source.is_symlink() and source.is_file():
+                    slides[source] = (
+                        "This folder contains a VMS/VMU slide with external image files"
+                        if has_external_dependencies else ""
+                    )
+    return slides
+
+
+def _move_without_overwrite(source: Path, destination: Path) -> None:
+    if destination.exists() or destination.is_symlink():
+        raise FileExistsError(destination.name)
+    if source.is_dir():
+        source.rename(destination)
+        return
+    # Publish without replacing an existing destination, even on a concurrent upload.
+    try:
+        os.link(source, destination)
+    except OSError as exc:
+        if exc.errno != EXDEV:
+            raise
+        with source.open("rb") as original, destination.open("xb") as copied:
+            try:
+                shutil.copyfileobj(original, copied, length=1024 * 1024)
+                shutil.copystat(source, destination)
+            except BaseException:
+                copied.close()
+                destination.unlink()
+                raise
+    try:
+        source.unlink()
+    except BaseException:
+        destination.unlink()
+        raise
+
+
+def _relocation_paths(source: Path, destination: Path, old_id: str, new_id: str) -> list[tuple[Path, Path]]:
+    paths = [(source, destination)]
+    if source.suffix.lower() == ".mrxs":
+        companion = source.with_suffix("")
+        if not companion.is_dir() or companion.is_symlink():
+            raise ValueError("MIRAX companion folder is unavailable")
+        paths.append((companion, destination.with_suffix("")))
+    for storage in (settings.ANNOTATIONS_DIR, settings.CELL_ANNOTATION_DIR, settings.TILES_DIR):
+        root = Path(storage)
+        if (root / old_id).exists():
+            paths.append((root / old_id, root / new_id))
+    ai_root = Path(settings.AI_RESULTS_DIR)
+    cache_dirs = [ai_root, *(ai_root / name for name in (
+        "Quanti HE", "Quanti PD-L1", "Quanti IHC", "VS IHC",
+        "HE-Fit", "PD-Score", "Precise-IHC", "VS-IHC",
+    ))]
+    ai_paths = [path for folder in cache_dirs for path in folder.glob(f"{old_id}_*")]
+    ai_paths.extend((ai_root / "user_edits").glob(f"*/*/{old_id}_*"))
+    paths.extend((path, path.with_name(new_id + path.name[len(old_id):])) for path in ai_paths)
+    return paths
+
+
+async def _move_slide_to_project(source: Path, project: Path, project_name: str) -> None:
+    destination = project / source.name
+    old_id = slide_cache_key(str(source))
+    new_id = slide_cache_key(str(destination))
+    with _tasks_lock:
+        ai_running = any(task.get("slide_filename") == source.name and task.get("status") in {"queued", "running"}
+                         for task in _tasks.values())
+    from app.routers.cell_annotation import _export_tasks
+    if ai_running or tile_generator.is_generation_running(source.name, str(source)) or old_id in _export_tasks:
+        raise ValueError("Slide processing is in progress")
+    paths = _relocation_paths(source, destination, old_id, new_id)
+    if any(old_path.is_symlink() for old_path, _ in paths):
+        raise ValueError("Slide data uses a symbolic link")
+    if any(target.exists() or target.is_symlink() for _, target in paths):
+        raise FileExistsError("Destination file, companion folder or slide data already exists")
+    await asyncio.to_thread(slide_manager.close, old_id)
+    moved = []
+    try:
+        for old_path, new_path in paths:
+            await asyncio.to_thread(_move_without_overwrite, old_path, new_path)
+            moved.append((old_path, new_path))
+        upload_root = Path(settings.UPLOAD_DIR).resolve()
+        await relocate_slide_documents(
+            source.parent.relative_to(upload_root).as_posix(), project_name, source.name,
+            old_id, new_id, str(destination),
+            {str(old_path.resolve()): str(new_path) for old_path, new_path in moved},
+        )
+    except BaseException:
+        for old_path, new_path in reversed(moved):
+            await asyncio.to_thread(_move_without_overwrite, new_path, old_path)
+        raise
 
 
 def _cleanup_ai_caches_for_prefixes(list_prefixes: list[str]) -> list:
@@ -126,6 +245,61 @@ async def _log_event(*args, **kwargs):
     from app.routers.slides import _log_management_event
 
     await _log_management_event(*args, **kwargs)
+
+
+@router.post("/project/move-slides-to-top", dependencies=[Depends(require_role(UserRole.ADMIN, UserRole.DOCTOR))])
+async def move_project_slides_to_top(
+    request: Request,
+    name: str = Form(...),
+    dict_user: dict = Depends(get_current_user),
+):
+    name = safe_filename(name)
+    project = safe_subpath(name)
+    if not project.is_dir() or project != Path(settings.UPLOAD_DIR).resolve() / name:
+        raise HTTPException(404, "Project not found")
+    if not is_db_connected():
+        raise HTTPException(503, "Slide records are unavailable")
+
+    moved = []
+    skipped = []
+    async with _project_slide_move_lock:
+        candidates = await asyncio.to_thread(_flatten_candidates, project)
+        root_names = {path.name.casefold() for path in project.iterdir()}
+        name_counts = Counter(path.name.casefold() for path, reason in candidates.items() if not reason)
+        for source, reason in sorted(candidates.items()):
+            rel_path = source.relative_to(project).as_posix()
+            if reason:
+                skipped.append({"path": rel_path, "reason": reason})
+                continue
+            folded_name = source.name.casefold()
+            if folded_name in root_names or name_counts[folded_name] > 1:
+                skipped.append({"path": rel_path, "reason": "Another file or folder has the same name"})
+                continue
+            relocation = asyncio.create_task(_move_slide_to_project(source, project, name))
+            try:
+                try:
+                    await asyncio.shield(relocation)
+                except asyncio.CancelledError:
+                    await relocation
+                    raise
+            except (FileExistsError, ValueError) as exc:
+                skipped.append({"path": rel_path, "reason": str(exc)})
+            except Exception as exc:
+                print(f"[file_operations] move to project failed ({rel_path}): {exc}")
+                skipped.append({"path": rel_path, "reason": "Move failed. See the server log."})
+            else:
+                moved.append(rel_path)
+
+    await _log_event(
+        request,
+        dict_user,
+        str_action="project.move_slides_to_top",
+        str_resource_type="project",
+        str_resource_id=name,
+        str_detail=f"Moved {len(moved)} slide(s) to the project top level; skipped {len(skipped)}",
+        dict_extra={"str_project": name, "list_moved": moved, "list_skipped": skipped},
+    )
+    return {"moved": moved, "skipped": skipped}
 
 
 @router.post("/file/delete")

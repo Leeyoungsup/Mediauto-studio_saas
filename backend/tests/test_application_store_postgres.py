@@ -69,6 +69,54 @@ def disposable_postgres():
                            check=True, capture_output=True)
 
 
+def test_relocate_slide_rekeys_saved_data(disposable_postgres, monkeypatch):
+    async def exercise():
+        engine = create_async_engine(disposable_postgres)
+        factory = async_sessionmaker(engine, expire_on_commit=False)
+
+        @asynccontextmanager
+        async def session_scope():
+            async with factory() as session:
+                yield session
+                await session.commit()
+
+        monkeypatch.setattr(store, "get_postgres_session", session_scope)
+        try:
+            async with engine.begin() as connection:
+                await connection.run_sync(ApplicationDocument.__table__.create, checkfirst=True)
+            source_id, destination_id = "nested-slide-id", "top-level-slide-id"
+            source_folder, destination_folder = "move-project/folder", "move-project"
+            filename = "slide.svs"
+            slides = store.PostgresDocumentCollection("slides")
+            await slides.insert_one({"str_slide_id": source_id, "str_rel_path": source_folder,
+                                     "str_filename": filename, "str_status": "done"})
+            patches = store.PostgresDocumentCollection("patch_annotation_status")
+            await patches.insert_one({"str_slide_id": source_id, "str_patch_id": "patch_1",
+                                      "str_termination_status": "completed"})
+            edits = store.PostgresDocumentCollection("user_ai_edits")
+            await edits.insert_one({"str_slide_id": source_id, "str_user_id": "doctor",
+                                    "str_file_path": "/tmp/old-edit.json"})
+            try:
+                await store.relocate_slide_documents(
+                    source_folder, destination_folder, filename, source_id, destination_id,
+                    "/tmp/slide.svs", {"/tmp/old-edit.json": "/tmp/new-edit.json"},
+                )
+                slide = await slides.find_one({"str_rel_path": destination_folder, "str_filename": filename})
+                assert slide["str_slide_id"] == destination_id
+                assert slide["str_status"] == "done"
+                patch = await patches.find_one({"str_slide_id": destination_id, "str_patch_id": "patch_1"})
+                assert patch["str_termination_status"] == "completed"
+                assert await patches.find_one({"str_slide_id": source_id, "str_patch_id": "patch_1"}) is None
+                assert (await edits.find_one({"str_slide_id": destination_id}))["str_file_path"] == "/tmp/new-edit.json"
+            finally:
+                for collection in (slides, patches, edits):
+                    await collection.delete_many({"str_slide_id": destination_id})
+        finally:
+            await engine.dispose()
+
+    asyncio.run(exercise())
+
+
 def test_queries_and_projection_benchmark(disposable_postgres, monkeypatch):
     async def exercise():
         engine = create_async_engine(disposable_postgres)
@@ -82,7 +130,7 @@ def test_queries_and_projection_benchmark(disposable_postgres, monkeypatch):
         monkeypatch.setattr(project_store, "get_postgres_session", session_scope)
         try:
             async with engine.begin() as connection:
-                await connection.run_sync(ApplicationDocument.__table__.create)
+                await connection.run_sync(ApplicationDocument.__table__.create, checkfirst=True)
                 await connection.execute(insert(ApplicationDocument), [
                     {"str_collection": "slides", "str_id": str(i), "str_natural_key": "project",
                      "str_secondary_key": f"slide-{i:05}.svs",

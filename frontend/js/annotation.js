@@ -5,7 +5,7 @@ import { bindFixedAreaTools } from './annotation-area.js?v=20260914-area-toggle-
  * MeDIAuto Studio SaaS annotation entry point.
  */
 
-import { api } from './api.js?v=20261023-ai-export';
+import { api } from './api.js?v=20261203-patch-exports';
 import { TissueAnnotationViewer } from './tissue-annotation-viewer.js?v=20260914-02';
 import { CellAnnotationViewer } from './cell-annotation-viewer.js?v=20260914-02';
 import { CellPatchWorkflow } from './cell-patch-workflow.js?v=20261014-patch-load-2';
@@ -6357,13 +6357,13 @@ function _renderProjectGate(list_projects) {
             aiExportBtn.type = 'button';
             aiExportBtn.className = 'project-gate-action secondary';
             aiExportBtn.textContent = 'AI Patches ZIP';
-            aiExportBtn.title = 'Download all selected patch images and unreviewed AI Assistance labels';
+            aiExportBtn.title = 'Download selected patches with incomplete Termination and their AI Assistance labels';
             aiExportBtn.addEventListener('click', async (e) => {
                 e.stopPropagation();
                 aiExportBtn.disabled = true;
-                setStatus('Preparing selected patches and AI Assistance labels...');
+                setStatus('Preparing patches with incomplete Termination and AI Assistance labels...');
                 try {
-                    const result = await api.downloadTerminationCompletedCellPatches(path, 'selected_ai');
+                    const result = await api.downloadSelectedAiCellPatches(path);
                     setStatus(`Downloaded ${result.filename}`);
                 } catch (err) {
                     setStatus(`AI patch export failed: ${err.message}`);

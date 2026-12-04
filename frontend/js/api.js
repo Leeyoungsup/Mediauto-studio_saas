@@ -346,6 +346,27 @@ function _normalizeAiResultPayload(result) {
     return result;
 }
 
+async function _downloadCellPatchZip(projectPath, endpoint, suffix) {
+    const res = await _authFetch(
+        `${API_BASE}/cell-annotation/projects/${encodeURIComponent(projectPath)}/${endpoint}`
+    );
+    if (!res.ok) throw new Error(await res.text());
+    const disposition = res.headers.get('content-disposition') || '';
+    const encodedFilename = disposition.match(/(?:^|;)\s*filename\*=utf-8''([^;]+)/i)?.[1];
+    const filename = (encodedFilename && decodeURIComponent(encodedFilename))
+        || disposition.match(/(?:^|;)\s*filename="?([^";]+)"?/i)?.[1]
+        || `${projectPath}_${suffix}.zip`;
+    const url = URL.createObjectURL(await res.blob());
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return { filename };
+}
+
 export const api = {
 
     /**   (  +  ) */
@@ -414,24 +435,12 @@ export const api = {
         return res.json();
     },
 
-    async downloadTerminationCompletedCellPatches(projectPath, mode = 'completed') {
-        const res = await _authFetch(
-            `${API_BASE}/cell-annotation/projects/${encodeURIComponent(projectPath)}/termination-export?mode=${encodeURIComponent(mode)}`
-        );
-        if (!res.ok) throw new Error(await res.text());
-        const blob = await res.blob();
-        const disposition = res.headers.get('content-disposition') || '';
-        const match = disposition.match(/filename="?([^";]+)"?/i);
-        const filename = match?.[1] || `${projectPath}_termination_completed_cell_patches.zip`;
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = filename;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-        return { filename };
+    downloadTerminationCompletedCellPatches(projectPath) {
+        return _downloadCellPatchZip(projectPath, 'termination-export', 'termination_completed_cell_patches');
+    },
+
+    downloadSelectedAiCellPatches(projectPath) {
+        return _downloadCellPatchZip(projectPath, 'selected-ai-export', 'selected_ai_cell_patches');
     },
 
     async renameProject(name, newName) {
