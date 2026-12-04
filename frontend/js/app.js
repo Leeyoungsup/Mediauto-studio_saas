@@ -10,7 +10,7 @@ import { bindFixedAreaTools } from './annotation-area.js?v=20260914-area-toggle-
 import { api } from './api.js?v=20260914-01';
 import { AiViewer } from './ai-viewer.js?v=20260914-02';
 import { showVisualization } from './visualization.js?v=20261014-flat5-labels';
-import { $, esc as _esc, normalizeUserRole as _normalizeUserRole, roleLabel as _roleLabel } from './common-utils.js?v=20260604-01';
+import { $, createFolderIcon, esc as _esc, normalizeUserRole as _normalizeUserRole, roleLabel as _roleLabel } from './common-utils.js?v=20261204-folder-icon';
 
 if (!localStorage.getItem('access_token')) {
     window.location.replace('/login');
@@ -4963,9 +4963,7 @@ function renderSlideList(data = _lastBrowseData) {
             item.className = 'slide-list-item folder-item';
             item.dataset.folderPath = folderPath;
 
-            const icon = document.createElement('span');
-            icon.className = 'folder-icon';
-            icon.textContent = 'Folder';
+            const icon = createFolderIcon();
 
             const name = document.createElement('div');
             name.className = 'slide-list-name';

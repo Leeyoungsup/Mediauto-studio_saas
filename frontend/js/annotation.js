@@ -10,7 +10,7 @@ import { TissueAnnotationViewer } from './tissue-annotation-viewer.js?v=20260914
 import { CellAnnotationViewer } from './cell-annotation-viewer.js?v=20260914-02';
 import { CellPatchWorkflow } from './cell-patch-workflow.js?v=20261014-patch-load-2';
 import { showVisualization } from './visualization.js?v=20261014-flat5-labels';
-import { $, esc as _esc, normalizeUserRole as _normalizeUserRole, roleLabel as _roleLabel } from './common-utils.js?v=20260604-01';
+import { $, createFolderIcon, esc as _esc, normalizeUserRole as _normalizeUserRole, roleLabel as _roleLabel } from './common-utils.js?v=20261204-folder-icon';
 
 if (!localStorage.getItem('access_token')) {
     window.location.replace('/login');
@@ -6455,9 +6455,7 @@ async function loadSlideList() {
             item.className = 'slide-list-item folder-item';
             item.dataset.folderPath = folderPath;
 
-            const icon = document.createElement('span');
-            icon.className = 'folder-icon';
-            icon.textContent = 'Folder';
+            const icon = createFolderIcon();
 
             const name = document.createElement('div');
             name.className = 'slide-list-name';
