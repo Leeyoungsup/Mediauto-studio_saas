@@ -758,7 +758,7 @@
                 summary.push(...skipped.slice(0, 10).map(item => `${item.path} · ${item.reason}`));
                 if (skipped.length > 10) summary.push(`And ${skipped.length - 10} more.`);
             }
-            await loadFolderTree();
+            await Promise.all([loadFolderTree(), loadDashboard()]);
             alert(summary.join('\n'));
         } catch (err) {
             alert(err.message);
