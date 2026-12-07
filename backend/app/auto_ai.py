@@ -24,6 +24,7 @@ from app.ai_pipelines.dedup import (
     cache_has_current_detection_postprocess,
     processing_metadata,
 )
+from app.memory_budget import get_memory_budget
 from app.slide_identity import slide_cache_key
 
 
@@ -560,7 +561,7 @@ async def _should_defer_slide_for_pending_tiles(dict_slide: dict) -> bool:
 
     if not get_worker_settings().get("bool_tile_worker_enabled", True):
         return False
-    return bool(dict_slide.get("bool_tiles_ready")) is not True
+    return not (dict_slide.get("bool_tiles_ready") or dict_slide.get("bool_tiles_evicted"))
 
 
 async def _should_yield_for_active_tile_generation() -> bool:
@@ -694,7 +695,7 @@ async def _prepare_selected_indexes_first(db, list_configs):
                 continue
             slides = await slide_store.list_slides_in_folder(config.get("str_rel_path", ""))
             for slide in slides.values():
-                if not is_system_idle() or await _should_yield_for_active_tile_generation():
+                if get_memory_budget().pressured or not is_system_idle() or await _should_yield_for_active_tile_generation():
                     return attempted
                 path = slide.get("str_full_path") or ""
                 key = (path, annotation["key"])
@@ -728,7 +729,7 @@ async def _scan_and_infer_once() -> None:
 
     if not is_db_connected():
         return
-    if not is_system_idle():
+    if get_memory_budget().pressured or not is_system_idle():
         return
 
     if await _should_yield_for_active_tile_generation():
@@ -885,6 +886,8 @@ async def _scan_and_infer_once() -> None:
                     continue
 
                 # text text text idle text — text text / text text text
+                if get_memory_budget().pressured:
+                    return
                 if not is_system_idle():
                     if int_inferred > 0:
                         print(f"[auto_ai] activity detected — paused after {int_inferred}/{int_scanned} inferred")

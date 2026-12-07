@@ -62,7 +62,7 @@ def test_filesystem_work_does_not_block_web_loop(tmp_path, monkeypatch, block_at
 
     asyncio.run(run())
     assert all(t != main_thread for t in threads)
-    mark.assert_awaited_once_with('project', 'slide.ndpi', False)
+    mark.assert_awaited_once_with('project', 'slide.ndpi', False, evicted=True)
 
 
 def test_newly_active_slide_is_not_deleted(tmp_path, monkeypatch):

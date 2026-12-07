@@ -110,6 +110,7 @@ async def upsert_slide(
         "dt_created_at": dt_now,
         "dict_ai_results": _empty_ai_results(),
         "bool_tiles_ready": False,
+        "bool_tiles_evicted": False,
         "dt_tiles_ready_at": None,
         "str_sha256": "",
     }
@@ -135,6 +136,7 @@ async def upsert_slide(
         dict_set.update({
             "dict_ai_results": _empty_ai_results(),
             "bool_tiles_ready": False,
+            "bool_tiles_evicted": False,
             "dt_tiles_ready_at": None,
             "str_ai_status": "",
             "str_tissue_annotation_status": "",
@@ -264,6 +266,8 @@ async def mark_tiles_ready(
     str_rel_path: str,
     str_filename: str,
     bool_ready: bool = True,
+    *,
+    evicted: bool = False,
 ) -> None:
     """text text text text text text."""
     if not is_db_connected():
@@ -275,6 +279,7 @@ async def mark_tiles_ready(
         {"str_rel_path": str_rel_path, "str_filename": str_filename},
         {"$set": {
             "bool_tiles_ready": bool(bool_ready),
+            "bool_tiles_evicted": evicted and not bool_ready,
             "dt_tiles_ready_at": dt_now if bool_ready else None,
             "dt_updated_at": dt_now,
         }},
@@ -310,6 +315,9 @@ def mark_tiles_ready_threadsafe(str_full_slide_path: str) -> None:
         print(f"[slide_store] schedule mark_tiles_ready failed: {e}")
 
 
+_PENDING_TILES_QUERY = {"bool_tiles_ready": {"$ne": True}, "bool_tiles_evicted": {"$ne": True}}
+
+
 async def list_slides_missing_tiles() -> list:
     """text text text text text text text — text text."""
     if not is_db_connected():
@@ -317,7 +325,7 @@ async def list_slides_missing_tiles() -> list:
     db = get_db()
     list_out = []
     async for dict_doc in db.slides.find(
-        {"bool_tiles_ready": {"$ne": True}}
+        _PENDING_TILES_QUERY
     ).sort("dt_uploaded_at", 1):
         list_out.append(dict_doc)
     return list_out
@@ -328,7 +336,7 @@ async def has_any_pending_tiles() -> bool:
     if not is_db_connected():
         return False
     db = get_db()
-    return bool(await db.slides.find_one({"bool_tiles_ready": {"$ne": True}}))
+    return bool(await db.slides.find_one(_PENDING_TILES_QUERY))
 
 
 async def delete_slide(str_rel_path: str, str_filename: str) -> None:
@@ -398,6 +406,7 @@ async def move_slide(
                 "str_full_path": str_new_full_path,
                 "dict_ai_results": _empty_ai_results(),
                 "bool_tiles_ready": False,
+                "bool_tiles_evicted": False,
                 "dt_tiles_ready_at": None,
                 "str_ai_status": "",
                 "str_tissue_annotation_status": "",
@@ -443,6 +452,7 @@ async def rename_folder_in_db(str_old_path: str, str_new_path: str) -> None:
                 "str_full_path": str_new_full_path,
                 "dict_ai_results": _empty_ai_results(),
                 "bool_tiles_ready": False,
+                "bool_tiles_evicted": False,
                 "dt_tiles_ready_at": None,
                 "str_ai_status": "",
                 "str_tissue_annotation_status": "",
@@ -495,6 +505,7 @@ async def repair_slide_cache_keys() -> int:
                 "str_slide_id": str_new_slide_id,
                 "dict_ai_results": _empty_ai_results(),
                 "bool_tiles_ready": False,
+                "bool_tiles_evicted": False,
                 "dt_tiles_ready_at": None,
                 "str_ai_status": "",
                 "str_tissue_annotation_status": "",

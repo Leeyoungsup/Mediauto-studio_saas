@@ -27,6 +27,8 @@ from typing import Any
 
 from PIL import Image
 
+from app.memory_budget import get_memory_budget
+
 
 logger = logging.getLogger(__name__)
 
@@ -72,11 +74,19 @@ def _find_conda_env_python() -> str:
 
 def _base_command() -> list[str]:
     if PHILIPS_PYTHON:
+        if not Path(PHILIPS_PYTHON).is_file() and shutil.which(PHILIPS_PYTHON) is None:
+            raise RuntimeError(f"Philips SDK Python could not be found at PHILIPS_PYTHON={PHILIPS_PYTHON}")
         return [PHILIPS_PYTHON, str(PHILIPS_CLI)]
     str_env_python = _find_conda_env_python()
     if str_env_python:
         return [str_env_python, str(PHILIPS_CLI)]
-    return ["conda", "run", "-n", PHILIPS_CONDA_ENV, "python", str(PHILIPS_CLI)]
+    conda = os.environ.get("CONDA_EXE") or shutil.which("conda")
+    if not conda:
+        raise RuntimeError(
+            "Philips iSyntax requires the licensed SDK in the app runtime. "
+            "Use the Native installation or configure PHILIPS_PYTHON inside the container."
+        )
+    return [conda, "run", "-n", PHILIPS_CONDA_ENV, "python", str(PHILIPS_CLI)]
 
 
 def _server_command() -> list[str]:
@@ -275,7 +285,7 @@ _PERSISTENT_BRIDGES_LOCK = threading.Lock()
 def _bridge_key_for_current_thread() -> str:
     name = threading.current_thread().name.lower()
     if name.startswith("viewer"):
-        return f"viewer:{name}"
+        return "viewer" if get_memory_budget().compact else f"viewer:{name}"
     if name.startswith("tile_worker"):
         return "tile"
     if name.startswith("ai_worker") or name.startswith("cell_patch"):

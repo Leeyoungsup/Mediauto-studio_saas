@@ -36,9 +36,9 @@ def main():
     signal.signal(signal.SIGTERM,stop);signal.signal(signal.SIGINT,stop)
     try:
         check_gpu()
-        commands=[[sys.executable,'-m','alembic','upgrade','head'],
-                  [sys.executable,'/installer/bootstrap_admin.py','--strict-models','--strict-db'],
-                  [sys.executable,'-m','uvicorn','main:app','--host','0.0.0.0','--port','8092']]
+        commands=[[sys.executable,'-u','-m','alembic','upgrade','head'],
+                  [sys.executable,'-u','/installer/bootstrap_admin.py','--strict-models','--strict-db'],
+                  [sys.executable,'-u','-m','uvicorn','main:app','--host','0.0.0.0','--port','8092']]
         for cmd in commands:
             if stopping:return
             child=subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,bufsize=1)

@@ -137,7 +137,7 @@ async def run_janitor_once() -> None:
             print(f"[tile_janitor] rmtree failed {str_filename}: {e}")
             continue
         try:
-            await slide_store.mark_tiles_ready(str_rel_path, str_filename, False)
+            await slide_store.mark_tiles_ready(str_rel_path, str_filename, False, evicted=True)
         except Exception as e:
             print(f"[tile_janitor] DB flag reset failed {str_filename}: {e}")
         int_freed += int_size

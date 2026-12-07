@@ -333,9 +333,13 @@ def run_marker_detection_pipeline(
         image_size = quanti_patch_size(info.mpp)
 
         from app.cpu_layout import INT_AI
+        from app.memory_budget import get_memory_budget
+
+        memory = get_memory_budget()
+        use_small_prefetch = memory.compact or memory.pressured
         BATCH_SIZE = 8
-        IO_WORKERS = max(1, min(INT_AI, 4))
-        PREFETCH_BATCHES = 3
+        IO_WORKERS = max(1, min(INT_AI, 2 if use_small_prefetch else 4))
+        PREFETCH_BATCHES = 1 if use_small_prefetch else 3
 
         class_thresholds = {i: 0.01 for i in range(int_num_classes)}
 

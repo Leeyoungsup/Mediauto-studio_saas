@@ -156,24 +156,16 @@ async def _open_and_generate(
 
 
 async def _run_tile_gen(filename: str, file_path: str, bool_wait: bool) -> None:
-    """?????? ???. wait ??????????? ??? (bg_executor), ??????????????????"""
-    if tile_generator.tiles_marker_matches_file(filename, file_path):
+    """Start or join the existing whole-slide tile job."""
+    future = tile_generator.start_generation(filename, file_path, executor=bg_executor if bool_wait else None)
+    if not bool_wait or future is None:
         return
-    if not bool_wait:
-        tile_generator.start_generation(filename, file_path)
-        return
-    # ??? ??? ??bg_executor ????? ?????????????????
-    loop = asyncio.get_running_loop()
-    await loop.run_in_executor(
-        bg_executor, tile_generator._generate_tiles, filename, file_path
-    )
-    # mark_tiles_ready ??_generate_tiles ? threadsafe ??????????
-    # ???????? ??? DB ? ???????????????????????? ???.
+    await asyncio.shield(asyncio.wrap_future(future))
     try:
-        str_rel = _rel_path_for(file_path)
-        await slide_store.mark_tiles_ready(str_rel, filename, True)
-    except Exception as e:
-        print(f"[slides] mark_tiles_ready post-upload failed ({filename}): {e}")
+        ready = tile_generator.tiles_marker_matches_file(filename, file_path)
+        await slide_store.mark_tiles_ready(_rel_path_for(file_path), filename, ready)
+    except Exception as exc:
+        print(f"[slides] mark_tiles_ready post-upload failed ({filename}): {exc}")
 
 
 async def _upsert_and_attach(

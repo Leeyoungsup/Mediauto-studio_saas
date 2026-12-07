@@ -32,7 +32,6 @@ class ConsoleLog:
 
 def main():
     from runtime_libraries import load_conda_cpp_runtime, check_asyncio
-    load_conda_cpp_runtime()
     # Also support VS Code launching the Conda interpreter directly.
     dll_handles=[]
     if os.name == 'nt':
@@ -60,6 +59,7 @@ def main():
             sys.stderr = f
         child_output = {'stdout': f, 'stderr': f}
     print('[START] MeDIAuto runner: '+sys.executable, flush=True)
+    load_conda_cpp_runtime()
     from gpu_check import check_gpu
     check_gpu()
     # Exercise SQLAlchemy in this same process after GPU libraries were loaded.

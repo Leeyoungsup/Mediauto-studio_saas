@@ -14,12 +14,14 @@ Claude.md text text (str_/int_/bool_/list_/dict_ text).
 
 import asyncio
 import os
+import time
 from pathlib import Path
 from typing import Optional
 
 # text text text executor — cpu_layout text text text text.
 # (text text text ThreadPoolExecutor text cores text text text text text)
 from app.cpu_layout import INT_TILE, bg_executor as _bg_executor
+from app.memory_budget import get_memory_budget
 from app.priority import viewer_recent
 
 
@@ -51,11 +53,11 @@ _worker_task: Optional[asyncio.Task] = None
 _int_scan_count = 0
 _dict_running_log_ts: dict[str, float] = {}
 _RUNNING_LOG_THROTTLE_SEC = 120.0
+_retry_after: dict[str, float] = {}
+_RETRY_DELAY_SECONDS = 60
 
 
 def _log_generation_running(str_filename: str, str_full_path: str) -> None:
-    import time
-
     str_key = str_full_path or str_filename
     float_now = time.monotonic()
     if _dict_running_log_ts.get(str_key, 0.0) + _RUNNING_LOG_THROTTLE_SEC > float_now:
@@ -64,9 +66,30 @@ def _log_generation_running(str_filename: str, str_full_path: str) -> None:
     print(f"[tile_worker] generation already running, skip: {str_filename}")
 
 
+async def _source_is_readable(filename: str, file_path: str) -> bool:
+    def check() -> None:
+        if not file_path or not Path(file_path).is_file():
+            raise FileNotFoundError(file_path or "No slide path was registered")
+        with Path(file_path).open("rb"):
+            pass
+
+    try:
+        await asyncio.get_running_loop().run_in_executor(_bg_executor, check)
+    except OSError as exc:
+        _retry_after[file_path] = time.monotonic() + _RETRY_DELAY_SECONDS
+        print(f"[tile_worker] source unavailable, will retry: {filename} ({exc})")
+        return False
+    return True
+
+
 def _adaptive_parallelism(int_pending: int) -> int:
     if int_pending <= 0:
         return 0
+    memory = get_memory_budget()
+    if memory.critical:
+        return 0
+    if memory.compact or memory.pressured:
+        return 1
     int_target = BUSY_PARALLELISM if viewer_recent(VIEWER_RECENT_SECONDS) else IDLE_PARALLELISM
     return max(1, min(int_pending, INT_TILE, int_target))
 
@@ -79,14 +102,11 @@ async def _process_one_slide(dict_slide: dict, bool_allow_generate: bool = True)
     str_filename = dict_slide.get("str_filename") or ""
     str_rel_path = dict_slide.get("str_rel_path") or ""
 
-    # 1) text text → DB text True text text text text text
-    if not str_full_path or not Path(str_full_path).exists():
-        print(f"[tile_worker] file missing, marking ready: {str_filename} ({str_full_path})")
-        await slide_store.mark_tiles_ready(str_rel_path, str_filename, True)
-        return True
-
     if tile_generator.is_generation_running(str_filename, str_full_path):
         _log_generation_running(str_filename, str_full_path)
+        return False
+
+    if not await _source_is_readable(str_filename, str_full_path):
         return False
 
     # 2) Fast marker check. Deep validation belongs to explicit generation/repair paths.
@@ -107,41 +127,43 @@ async def _process_one_slide(dict_slide: dict, bool_allow_generate: bool = True)
     if not bool_allow_generate:
         return False
 
-    # 3) text text stale → text tile dir text text text
-    #    (text tile text text text _generate_tiles text text text text
-    #     text text text ICC text text text.)
-    tile_generator.invalidate_tiles(str_filename, str_full_path)
     print(f"[tile_worker] generating tiles: {str_filename}")
-    await loop.run_in_executor(
-        _bg_executor, tile_generator._generate_tiles, str_filename, str_full_path
-    )
+    future = tile_generator.start_generation(str_filename, str_full_path, executor=_bg_executor)
+    if future is not None:
+        await asyncio.shield(asyncio.wrap_future(future))
     bool_valid_after = await loop.run_in_executor(
-        _bg_executor, tile_generator.tiles_are_valid, str_filename, str_full_path
+        _bg_executor, tile_generator.tiles_marker_matches_file, str_filename, str_full_path
     )
     await slide_store.mark_tiles_ready(str_rel_path, str_filename, bool_valid_after)
     if bool_valid_after:
         print(f"[tile_worker] done: {str_filename}")
         return True
+    progress = tile_generator.get_progress(str_filename, str_full_path)
+    if get_memory_budget().critical or (progress and progress["status"] == "pending"):
+        return False
+    _retry_after[str_full_path] = time.monotonic() + _RETRY_DELAY_SECONDS
     print(f"[tile_worker] generation did not produce valid tiles: {str_filename}")
     return False
 
 
 async def _check_one_slide(dict_slide: dict) -> str:
-    """Sync DB for missing/valid tiles without starting generation."""
+    """Check source and cache availability without starting generation."""
     from app import tile_generator, slide_store
 
     str_full_path = dict_slide.get("str_full_path") or ""
     str_filename = dict_slide.get("str_filename") or ""
     str_rel_path = dict_slide.get("str_rel_path") or ""
 
-    if not str_full_path or not Path(str_full_path).exists():
-        print(f"[tile_worker] file missing, marking ready: {str_filename} ({str_full_path})")
-        await slide_store.mark_tiles_ready(str_rel_path, str_filename, True)
-        return "ready"
+    if _retry_after.get(str_full_path, 0) > time.monotonic():
+        return "retry_wait"
+    _retry_after.pop(str_full_path, None)
 
     if tile_generator.is_generation_running(str_filename, str_full_path):
         _log_generation_running(str_filename, str_full_path)
         return "running"
+
+    if not await _source_is_readable(str_filename, str_full_path):
+        return "retry_wait"
 
     loop = asyncio.get_running_loop()
     try:
@@ -191,7 +213,7 @@ async def _startup_validate_all() -> None:
         str_filename = dict_slide.get("str_filename") or ""
         str_full_path = dict_slide.get("str_full_path") or ""
         str_rel_path = dict_slide.get("str_rel_path") or ""
-        if not str_filename or not str_full_path or not Path(str_full_path).exists():
+        if not str_filename or not str_full_path:
             continue
         try:
             bool_valid = await loop.run_in_executor(
@@ -205,7 +227,6 @@ async def _startup_validate_all() -> None:
             continue
         if bool_valid:
             continue
-        tile_generator.invalidate_tiles(str_filename, str_full_path)
         await slide_store.mark_tiles_ready(str_rel_path, str_filename, False)
         int_reset += 1
         print(f"[tile_worker] stale marker → queued for regen: {str_filename}")
@@ -234,7 +255,8 @@ async def _scan_once() -> None:
     list_to_generate: list[dict] = []
     list_results = []
 
-    for dict_slide in list_pending[:int_validate_limit]:
+    checked = 0
+    for dict_slide in list_pending:
         try:
             str_status = await _check_one_slide(dict_slide)
         except Exception as e:
@@ -242,6 +264,10 @@ async def _scan_once() -> None:
             continue
         if str_status == "needs_generation" and len(list_to_generate) < int_parallelism:
             list_to_generate.append(dict_slide)
+        if str_status in {"ready", "needs_generation"}:
+            checked += 1
+            if checked >= int_validate_limit:
+                break
 
     if list_to_generate:
         list_results.extend(await asyncio.gather(

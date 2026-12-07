@@ -4,7 +4,7 @@ import threading
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import AsyncMock, Mock, patch
 
 from PIL import Image
 from fastapi import HTTPException
@@ -14,7 +14,9 @@ from app.tile_generator import (
     _save_jpeg,
     _tile_result_exists,
     blank_tile_marker_exists,
+    read_region_for_output,
 )
+from app.philips_proxy import PhilipsSlideProxy
 from app.routers import tiles as tile_routes
 
 
@@ -82,6 +84,48 @@ class TileBlankMarkerTests(unittest.TestCase):
 
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response.headers["cache-control"], "public, max-age=604800")
+
+    def test_philips_new_blank_tile_is_served_on_first_request(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path_tile = Path(temp_dir) / "2" / "1_1.jpeg"
+            info = SimpleNamespace(file_path="/fake/slide.i2syntax", slide=SimpleNamespace())
+
+            async def generate_blank(*args, **kwargs):
+                _mark_blank_tile(path_tile)
+                return False
+
+            with (
+                patch.object(tile_routes, "_ensure_philips_tile", new=AsyncMock(side_effect=generate_blank)),
+                patch.object(tile_routes, "request_priority_tile"),
+                patch.object(tile_routes, "_can_inline_generate", return_value=True),
+            ):
+                response = asyncio.run(
+                    tile_routes._missing_philips_tile_response(None, info, "slide.i2syntax", 2, 1, 1, path_tile)
+                )
+
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.headers["cache-control"], "public, max-age=604800")
+
+    def test_philips_reads_an_exact_aligned_native_level(self):
+        slide = PhilipsSlideProxy.__new__(PhilipsSlideProxy)
+        slide.level_downsamples = [1, 2, 4, 8]
+        slide.read_region = Mock()
+        read_region_for_output(slide, (8192, 16384), (8192, 8192), (1024, 1024))
+        slide.read_region.assert_called_once_with((8192, 16384), 3, (1024, 1024))
+
+    def test_philips_keeps_level_zero_when_native_read_would_change_bounds(self):
+        slide = PhilipsSlideProxy.__new__(PhilipsSlideProxy)
+        slide.level_downsamples = [1, 2, 4]
+        for location, scene_size in (
+            ((8193, 16384), (4096, 4096)),
+            ((8192, 16384), (8192, 8192)),
+            ((8192, 16384), (4096, 2048)),
+            ((8192, 16384), (1024, 1024)),
+        ):
+            with self.subTest(location=location, scene_size=scene_size):
+                slide.read_region = Mock()
+                read_region_for_output(slide, location, scene_size, (1024, 1024))
+                slide.read_region.assert_called_once_with(location, 0, scene_size)
 
     def test_disconnected_request_sets_worker_cancel_event(self):
         bool_worker_started = threading.Event()

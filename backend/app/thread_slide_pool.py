@@ -29,11 +29,12 @@ from typing import Tuple
 
 import openslide
 
+from app.memory_budget import get_memory_budget
 from app.openslide_utils import open_slide_silently
 from app.philips_proxy import PhilipsSlideProxy, is_philips_isyntax
 from app.slide_manager import slide_manager
 
-INT_MAX_SLIDES_PER_THREAD = 8
+INT_MAX_SLIDES_PER_THREAD = 2 if get_memory_budget().compact else 8
 
 
 class _ThreadPool:

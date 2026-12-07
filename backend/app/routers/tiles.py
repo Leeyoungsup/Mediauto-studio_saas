@@ -8,6 +8,7 @@ import asyncio
 import os
 import threading
 import time
+from contextlib import closing
 from pathlib import Path
 
 # text TILE_DEBUG=1 text _render_and_save text text wall-time text text
@@ -20,6 +21,7 @@ from PIL import Image
 
 from app.auth import get_current_user, get_media_user
 from app.config import settings
+from app.memory_budget import get_memory_budget
 from app.slide_manager import (
     slide_manager,
     STAGE_READ_SIZE,
@@ -31,11 +33,11 @@ from app.tile_generator import (
     invalidate_tiles,
     generate_priority_single_tile,
     get_tiles_dir_for_path,
-    image_to_white_rgb,
-    read_region_for_output,
+    render_tile_rgb,
     is_completed_cache_tile_repair_pending,
     queue_completed_cache_tile_repair,
     request_priority_tile,
+    tile_cache_matches_file,
     tiles_marker_matches_file,
 )
 from app.philips_proxy import is_philips_isyntax
@@ -140,8 +142,15 @@ def _tile_inline_timeout_seconds(level: int, bool_philips: bool) -> float:
     return _INLINE_TIMEOUT_MS.get(level, _INLINE_TIMEOUT_MS[2]) / 1000.0
 
 
+def _inline_limit() -> int:
+    memory = get_memory_budget()
+    if memory.pressured:
+        return 1
+    return min(2, _INLINE_MAX_ACTIVE) if memory.compact else _INLINE_MAX_ACTIVE
+
+
 def _can_inline_generate(level: int, bool_philips: bool) -> bool:
-    if _inline_active_count() >= _INLINE_MAX_ACTIVE:
+    if _inline_active_count() >= _inline_limit():
         return False
     if _viewer_queue_size() >= _INLINE_QUEUE_LIMIT:
         return False
@@ -170,7 +179,10 @@ async def _run_viewer_job(request: Request, fn, *, timeout_seconds: float | None
 
     def _tracked_fn():
         global _INLINE_ACTIVE
+        limit = _inline_limit()
         with _INLINE_ACTIVE_LOCK:
+            if _INLINE_ACTIVE >= limit:
+                raise HTTPException(status_code=503, detail="Tile generation queued", headers={"Retry-After": "1"})
             _INLINE_ACTIVE += 1
         try:
             return fn(obj_cancel)
@@ -296,6 +308,8 @@ async def _missing_philips_tile_response(
         raise
     if bool_ready:
         return _jpeg_file_response(tile_path)
+    if blank_tile_marker_exists(tile_path):
+        return _blank_tile_response("public, max-age=604800")
     return _pending_tile_response()
 
 
@@ -380,7 +394,7 @@ async def get_tile_ndp(
     tiles_root = get_tiles_dir_for_path(info.file_path)
     _touch_slide_access(slide_id, tiles_root)
     bool_cache_valid = tiles_marker_matches_file(filename, info.file_path)
-    if not bool_cache_valid and (tiles_root / ".complete").exists():
+    if not bool_cache_valid and not tile_cache_matches_file(filename, info.file_path):
         invalidate_tiles(filename, info.file_path)
 
     path_ndp_tile = tiles_root / "ndpmatch" / str(level) / f"{tile_x}_{tile_y}.jpeg"
@@ -408,22 +422,14 @@ async def get_tile_ndp(
             _check_cancelled()
             if not path_raw_tile.exists():
                 obj_slide = get_thread_slide(slide_id, info.file_path)
-                obj_region = obj_slide.read_region(
+                obj_rgb = render_tile_rgb(
+                    obj_slide,
                     (tile_x * int_read_size, tile_y * int_read_size),
-                    0,
-                    (int_read_size, int_read_size),
+                    int_read_size, TILE_SIZE, info.apply_icc,
+                    check_cancelled=_check_cancelled,
                 )
-                try:
-                    _check_cancelled()
-                    obj_rgb = image_to_white_rgb(obj_region)
-                    _check_cancelled()
-                    obj_rgb = info.apply_icc(obj_rgb)
-                    if int_read_size != TILE_SIZE:
-                        obj_rgb = obj_rgb.resize((TILE_SIZE, TILE_SIZE), Image.LANCZOS)
-                    _check_cancelled()
-                    _save_jpeg_atomic(obj_rgb, path_raw_tile, settings.TILE_QUALITY)
-                finally:
-                    obj_region.close()
+                _check_cancelled()
+                _save_jpeg_atomic(obj_rgb, path_raw_tile, settings.TILE_QUALITY)
             else:
                 with Image.open(str(path_raw_tile)) as obj_file:
                     obj_rgb = obj_file.convert("RGB")
@@ -492,20 +498,14 @@ async def get_tile(
     tiles_root = get_tiles_dir_for_path(info.file_path)
     tile_path = tiles_root / str(level) / f"{tile_x}_{tile_y}.jpeg"
     _touch_slide_access(slide_id, tiles_root)
-    path_complete_marker = tiles_root / ".complete"
-    bool_cache_valid = tiles_marker_matches_file(filename, info.file_path)
-    if not bool_cache_valid and path_complete_marker.exists():
+    bool_cache_valid = tile_cache_matches_file(filename, info.file_path)
+    if not bool_cache_valid:
         invalidate_tiles(filename, info.file_path)
 
-    # A tile generated during the current background run is immediately usable.
-    # Waiting for the whole-slide .complete marker caused the viewer to request
-    # and decode the same DICOM frames repeatedly until the entire pyramid was
-    # finished. A present but invalid marker was already purged above.
-    if tile_path.exists() and (bool_cache_valid or not path_complete_marker.exists()):
+    # Serve tiles already published by a matching partial or complete cache.
+    if bool_cache_valid and tile_path.exists():
         return _jpeg_file_response(tile_path)
-    if blank_tile_marker_exists(tile_path) and (
-        bool_cache_valid or not path_complete_marker.exists()
-    ):
+    if bool_cache_valid and blank_tile_marker_exists(tile_path):
         return _blank_tile_response("public, max-age=604800")
 
     # 2) text text text → text text → text
@@ -537,23 +537,10 @@ async def get_tile(
         obj_slide = get_thread_slide(slide_id, info.file_path)
         float_t0 = time.perf_counter() if _BOOL_TILE_DEBUG else 0.0
 
-        obj_region = None
-        obj_rgb = None
-        try:
-            obj_region = read_region_for_output(
-                obj_slide,
-                (int_sx, int_sy),
-                (int_read_size, int_read_size),
-                (TILE_SIZE, TILE_SIZE),
-            )
-            float_t1 = time.perf_counter() if _BOOL_TILE_DEBUG else 0.0
-            _check_cancelled()
-
-            obj_rgb = image_to_white_rgb(obj_region)
-            _check_cancelled()
-            obj_rgb = info.apply_icc(obj_rgb)
-            if obj_rgb.size != (TILE_SIZE, TILE_SIZE):
-                obj_rgb = obj_rgb.resize((TILE_SIZE, TILE_SIZE), Image.LANCZOS)
+        with closing(render_tile_rgb(
+            obj_slide, (int_sx, int_sy), int_read_size, TILE_SIZE, info.apply_icc,
+            check_cancelled=_check_cancelled,
+        )) as obj_rgb:
             float_t2 = time.perf_counter() if _BOOL_TILE_DEBUG else 0.0
             _check_cancelled()
 
@@ -568,21 +555,12 @@ async def get_tile(
             if _BOOL_TILE_DEBUG:
                 print(
                     f"[tiles] {threading.current_thread().name} S{level} "
-                    f"read={int((float_t1-float_t0)*1000)}ms "
-                    f"rgb+resize={int((float_t2-float_t1)*1000)}ms "
+                    f"render={int((float_t2-float_t0)*1000)}ms "
                     f"savedisk={int((float_t3-float_t2)*1000)}ms "
                     f"encode={int((float_t4-float_t3)*1000)}ms "
                     f"total={int((float_t4-float_t0)*1000)}ms"
                 )
             return buf.getvalue()
-        finally:
-            if obj_region is not None:
-                obj_region.close()
-            try:
-                if obj_rgb is not None:
-                    obj_rgb.close()
-            except Exception:
-                pass
 
     try:
         # viewer text pool — viewer cores text text (cpu_layout)

@@ -7,6 +7,7 @@ import asyncio
 import os
 import sys
 import logging
+import tempfile
 from pathlib import Path
 from contextlib import asynccontextmanager
 
@@ -120,6 +121,24 @@ def _install_asyncio_noise_filter():
 from app.event_loop_watchdog import monitor_event_loop_delay as _monitor_event_loop_delay
 
 
+def _validate_tile_storage() -> None:
+    upload_dir = Path(settings.UPLOAD_DIR)
+    try:
+        upload_dir.mkdir(parents=True, exist_ok=True)
+        with os.scandir(upload_dir):
+            pass
+    except OSError as exc:
+        raise RuntimeError(f"Slide directory is not readable: {upload_dir}") from exc
+
+    tiles_dir = Path(settings.TILES_DIR)
+    try:
+        tiles_dir.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(prefix=".tile-write-check-", dir=tiles_dir) as probe:
+            probe.write(b"tile storage check")
+    except OSError as exc:
+        raise RuntimeError(f"Tile directory is not writable: {tiles_dir}") from exc
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """text text/text text text text"""
@@ -129,6 +148,7 @@ async def lifespan(app: FastAPI):
     # viewer / bg pool text text initializer text text cores text override.
     cpu_layout.setup_process_affinity()
 
+    _validate_tile_storage()
     initialize_main_loop()
     await connect_postgres()
     print("[MeDIAuto SaaS] PostgreSQL repositories connected")
@@ -136,9 +156,6 @@ async def lifespan(app: FastAPI):
     if int_repaired_slide_keys:
         print(f"[slide_store] repaired/removed {int_repaired_slide_keys} legacy slide cache record(s)")
 
-    # text text
-    os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
-    os.makedirs(settings.TILES_DIR, exist_ok=True)
     print(f"[MeDIAuto SaaS] Upload dir: {settings.UPLOAD_DIR}")
     print(f"[MeDIAuto SaaS] Tiles dir:  {settings.TILES_DIR}")
     print(f"[MeDIAuto SaaS] Server ready")

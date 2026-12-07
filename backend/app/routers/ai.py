@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, Response
 from app.audit import get_client_ip, log_audit_event
 from app.auth import get_current_user, get_media_user, require_not_viewer
 from app.config import settings
-from app.cpu_layout import ai_executor, viewer_executor
+from app.cpu_layout import ai_executor, ai_result_executor, viewer_executor
 from app.slide_identity import slide_cache_key
 from app.slide_manager import slide_manager
 
@@ -305,7 +305,7 @@ async def get_task_result(task_id: str):
         raise HTTPException(410, "AI task result has already been released from memory. Run the analysis again or load the cached result.")
     loop = asyncio.get_running_loop()
     bytes_body = await loop.run_in_executor(
-        ai_executor, lambda: json.dumps(obj_result, separators=(',', ':')).encode("utf-8")
+        ai_result_executor, lambda: json.dumps(obj_result, separators=(',', ':')).encode("utf-8")
     )
     release_task_result(task_id)
     return Response(content=bytes_body, media_type="application/json")

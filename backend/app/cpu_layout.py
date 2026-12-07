@@ -22,6 +22,8 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from typing import FrozenSet, Iterable, List
 
+from app.memory_budget import GIB, get_memory_budget
+
 
 def _has_linux_affinity_api() -> bool:
     return sys.platform.startswith("linux") and hasattr(os, "sched_setaffinity")
@@ -194,10 +196,16 @@ def setup_process_affinity() -> None:
         f"upload={INT_UPLOAD}({sorted(frozenset_upload_cpus)}) "
         f"reserved={INT_RESERVED}({sorted(frozenset_reserved_cpus)})"
     )
+    memory = get_memory_budget()
+    if memory.total is not None:
+        profile = "compact" if _compact_memory else "standard"
+        print(f"[cpu_layout] RAM budget {memory.total / GIB:.1f} GiB, {profile} worker profile")
 
+
+_compact_memory = get_memory_budget().compact
 
 viewer_executor = ThreadPoolExecutor(
-    max_workers=INT_VIEWER,
+    max_workers=min(INT_VIEWER, 4) if _compact_memory else INT_VIEWER,
     thread_name_prefix="viewer",
     initializer=_make_initializer(frozenset_viewer_cpus),
 )
@@ -211,14 +219,21 @@ media_executor = ThreadPoolExecutor(
 )
 
 tile_executor = ThreadPoolExecutor(
-    max_workers=INT_TILE,
+    max_workers=1 if _compact_memory else INT_TILE,
     thread_name_prefix="tile_worker",
     initializer=_make_initializer(frozenset_tile_cpus),
 )
 
 ai_executor = ThreadPoolExecutor(
-    max_workers=INT_AI,
+    max_workers=1 if _compact_memory else INT_AI,
     thread_name_prefix="ai_worker",
+    initializer=_make_initializer(frozenset_ai_cpus),
+)
+
+# A completed result must stay responsive while the inference pool is busy.
+ai_result_executor = ThreadPoolExecutor(
+    max_workers=1 if _compact_memory else min(2, INT_AI),
+    thread_name_prefix="ai_result",
     initializer=_make_initializer(frozenset_ai_cpus),
 )
 
@@ -251,6 +266,7 @@ def shutdown_executors() -> None:
         media_executor,
         tile_executor,
         ai_executor,
+        ai_result_executor,
         patch_executor,
         assistance_executor,
         upload_executor,

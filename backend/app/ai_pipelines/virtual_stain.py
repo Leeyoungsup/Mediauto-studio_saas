@@ -616,7 +616,11 @@ def run_virtual_stain(task_id: str, slide_id: str,
         tissue_count = 0
         bs = batch_size
         from app.cpu_layout import INT_AI
-        io_workers = max(1, min(INT_AI, 4))
+        from app.memory_budget import get_memory_budget
+
+        memory = get_memory_budget()
+        use_small_prefetch = memory.compact or memory.pressured
+        io_workers = max(1, min(INT_AI, 2 if use_small_prefetch else 4))
         tissue_batch = []   # [(px, py, tensor, input_np), ...]
 
         icc_tf = info.icc_transform
@@ -655,7 +659,7 @@ def run_virtual_stain(task_id: str, slide_id: str,
         ) as pool:
             # Keep only a small read-ahead window. Submitting every patch at once
             # lets completed numpy regions pile up in memory during large VS IHC jobs.
-            int_default_prefetch = max(io_workers * 2, bs * 2)
+            int_default_prefetch = max(io_workers, bs) if use_small_prefetch else max(io_workers * 2, bs * 2)
             try:
                 int_prefetch_limit = max(1, int(os.environ.get("VS_IHC_PREFETCH_LIMIT", int_default_prefetch)))
             except ValueError:

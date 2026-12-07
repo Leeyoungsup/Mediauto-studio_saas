@@ -23,6 +23,8 @@ import math
 import shutil
 import threading
 import time
+from concurrent.futures import Executor, Future
+from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
@@ -31,6 +33,7 @@ import openslide
 from PIL import Image
 
 from app.config import settings
+from app.memory_budget import get_memory_budget
 from app.openslide_utils import open_slide_silently
 from app.philips_proxy import PhilipsSlideProxy, is_philips_isyntax
 from app.priority import viewer_recent
@@ -45,6 +48,10 @@ from app.slide_manager import (
 TILE_SIZE = TILE_SIZE_OUT
 
 
+class _TileGenerationDeferred(RuntimeError):
+    pass
+
+
 def _yield_background_generation_to_viewer() -> None:
     """Pause whole-slide cache generation between atomic tile reads.
 
@@ -55,7 +62,11 @@ def _yield_background_generation_to_viewer() -> None:
     """
 
     while viewer_recent(0.4):
+        if get_memory_budget().critical:
+            raise _TileGenerationDeferred("Waiting for available RAM")
         time.sleep(0.04)
+    if get_memory_budget().critical:
+        raise _TileGenerationDeferred("Waiting for available RAM")
 
 
 def _open_slide(file_path: str):
@@ -71,6 +82,7 @@ def _open_slide(file_path: str):
 # v5: stage 1/0 generated from 4096 reads; stage 2 derived from stage-1 tiles.
 COMPLETE_MARKER_VERSION = 5
 COMPLETE_MARKER_NAME = ".complete"
+PARTIAL_MARKER_NAME = ".generation-source.json"
 ASSOCIATED_LABEL_CACHE_NAME = "associated_label_300.jpeg"
 ASSOCIATED_LABEL_STATUS_NAME = ".associated-label.json"
 
@@ -82,25 +94,26 @@ def image_to_white_rgb(obj_img: Image.Image) -> Image.Image:
     RGBA-to-RGB conversion maps those pixels to black, which appears as
     letterbox bars in the viewer.
     """
-    if obj_img.mode in ("RGBA", "LA"):
-        obj_rgba = obj_img.convert("RGBA")
-        obj_white = Image.new("RGB", obj_rgba.size, (255, 255, 255))
-        obj_white.paste(obj_rgba, mask=obj_rgba.getchannel("A"))
+    if obj_img.mode in ("RGBA", "LA") or (obj_img.mode == "P" and "transparency" in obj_img.info):
+        obj_rgba = obj_img if obj_img.mode == "RGBA" else obj_img.convert("RGBA")
         try:
-            obj_rgba.close()
-        except Exception:
-            pass
-        return obj_white
-    if obj_img.mode == "P" and "transparency" in obj_img.info:
-        obj_rgba = obj_img.convert("RGBA")
-        obj_white = Image.new("RGB", obj_rgba.size, (255, 255, 255))
-        obj_white.paste(obj_rgba, mask=obj_rgba.getchannel("A"))
-        try:
-            obj_rgba.close()
-        except Exception:
-            pass
-        return obj_white
+            obj_white = Image.new("RGB", obj_rgba.size, (255, 255, 255))
+            with closing(obj_rgba.getchannel("A")) as alpha:
+                obj_white.paste(obj_rgba, mask=alpha)
+            return obj_white
+        finally:
+            if obj_rgba is not obj_img:
+                obj_rgba.close()
     return obj_img.convert("RGB")
+
+
+def _philips_native_level(slide, location, scene_size, output_size) -> int | None:
+    downsample = scene_size[0] // output_size[0]
+    if (downsample <= 1
+            or scene_size != tuple(value * downsample for value in output_size)
+            or any(coord % downsample for coord in location)):
+        return None
+    return next((level for level, step in enumerate(slide.level_downsamples) if step == downsample), None)
 
 
 def read_region_for_output(
@@ -111,16 +124,20 @@ def read_region_for_output(
 ) -> Image.Image:
     """Read a region efficiently for a requested output resolution.
 
-    DICOM WSI is already stored as a native multi-resolution frame pyramid.
-    Low-resolution viewer stages should use that pyramid instead of retrieving
-    hundreds of level-0 DICOM frames and immediately downsampling them.
-    Other slide formats keep the established level-0 behavior.
+    DICOM uses its native frame pyramid. Philips viewer tiles can also use
+    an exact, aligned SDK level without decoding a much larger level-0 region.
     """
 
     int_scene_w = max(1, int(scene_size[0]))
     int_scene_h = max(1, int(scene_size[1]))
     int_output_w = max(1, int(output_size[0]))
     int_output_h = max(1, int(output_size[1]))
+    if isinstance(slide, PhilipsSlideProxy):
+        level = _philips_native_level(slide, location, (int_scene_w, int_scene_h), (int_output_w, int_output_h))
+        if level is not None:
+            return slide.read_region(location, level, (int_output_w, int_output_h))
+        return slide.read_region(location, 0, (int_scene_w, int_scene_h))
+
     if not bool(getattr(slide, "is_dicom", False)):
         return slide.read_region(location, 0, (int_scene_w, int_scene_h))
 
@@ -136,7 +153,96 @@ def read_region_for_output(
     return slide.read_region(location, int_level, (int_read_w, int_read_h))
 
 
-def render_pyramid_thumbnail(slide, int_size: int, apply_color=None) -> Image.Image:
+def _correct_region(region: Image.Image, apply_color) -> Image.Image:
+    with closing(region):
+        rgb = image_to_white_rgb(region)
+    if apply_color is None:
+        return rgb
+    corrected = None
+    try:
+        corrected = apply_color(rgb)
+        return corrected
+    finally:
+        if corrected is not rgb:
+            rgb.close()
+
+
+def _use_small_tile_buffers() -> bool:
+    memory = get_memory_budget()
+    return memory.compact or memory.pressured
+
+
+def render_tile_rgb(
+    slide, location: tuple[int, int], span: int, out_size: int, apply_color,
+    *, bounded: bool | None = None, check_cancelled=None,
+) -> Image.Image:
+    """Render a square tile with bounded source reads when RAM is constrained."""
+    if bounded is None:
+        bounded = _use_small_tile_buffers()
+    downsample = span // out_size
+    if bounded and downsample > 1 and span == out_size * downsample:
+        if isinstance(slide, PhilipsSlideProxy):
+            bounded = _philips_native_level(slide, location, (span, span), (out_size, out_size)) is None
+        elif getattr(slide, "is_dicom", False):
+            level = slide.get_best_level_for_downsample(downsample)
+            bounded = span / max(1, slide.level_downsamples[level]) > 2048
+    else:
+        bounded = False
+    if not bounded:
+        if check_cancelled:
+            check_cancelled()
+        rgb = _correct_region(read_region_for_output(slide, location, (span, span), (out_size, out_size)), apply_color)
+        if rgb.size == (out_size, out_size):
+            return rgb
+        with closing(rgb):
+            return rgb.resize((out_size, out_size), Image.LANCZOS)
+
+    return _resize_region_in_blocks(
+        slide, location, 0, (span, span), (out_size, out_size),
+        (span, 1024), apply_color, check_cancelled,
+    )
+
+
+def _resize_region_in_blocks(
+    slide, location, level, source_size, output_size, block_size, apply_color, check_cancelled=None,
+) -> Image.Image:
+    canvas = Image.new("RGB", output_size)
+    scale_x, scale_y = (size / out for size, out in zip(source_size, output_size))
+    step_x = max(1, int(block_size[0] / scale_x))
+    step_y = max(1, int(block_size[1] / scale_y))
+    # Lanczos uses neighboring pixels. Include its support radius across block boundaries.
+    halo_x, halo_y = (3 * max(1, scale) for scale in (scale_x, scale_y))
+    downsample = slide.level_downsamples[level] if level else 1
+    x, y = location
+    try:
+        for row in range(0, output_size[1], step_y):
+            rows = min(step_y, output_size[1] - row)
+            top, bottom = row * scale_y, min(source_size[1], (row + rows) * scale_y)
+            read_top = max(0, math.floor(top - halo_y))
+            read_bottom = min(source_size[1], math.ceil(bottom + halo_y))
+            for col in range(0, output_size[0], step_x):
+                if check_cancelled:
+                    check_cancelled()
+                cols = min(step_x, output_size[0] - col)
+                left, right = col * scale_x, min(source_size[0], (col + cols) * scale_x)
+                read_left = max(0, math.floor(left - halo_x))
+                read_right = min(source_size[0], math.ceil(right + halo_x))
+                region = slide.read_region(
+                    (x + round(read_left * downsample), y + round(read_top * downsample)),
+                    level,
+                    (read_right - read_left, read_bottom - read_top),
+                )
+                with closing(_correct_region(region, apply_color)) as rgb:
+                    box = (left - read_left, top - read_top, right - read_left, bottom - read_top)
+                    with closing(rgb.resize((cols, rows), Image.LANCZOS, box)) as block:
+                        canvas.paste(block, (col, row))
+        return canvas
+    except BaseException:
+        canvas.close()
+        raise
+
+
+def render_pyramid_thumbnail(slide, int_size: int, apply_color=None, *, check_cancelled=None) -> Image.Image:
     """Render a thumbnail from OpenSlide pyramid coordinates, not get_thumbnail().
 
     Some Leica/Aperio SVS files expose associated thumbnails whose spatial
@@ -162,27 +268,16 @@ def render_pyramid_thumbnail(slide, int_size: int, apply_color=None) -> Image.Im
     int_level = max(0, min(int_level, len(slide.level_dimensions) - 1))
     int_lw, int_lh = [int(v) for v in slide.level_dimensions[int_level]]
 
-    obj_region = slide.read_region((0, 0), int_level, (int_lw, int_lh))
-    try:
-        obj_rgb = image_to_white_rgb(obj_region)
-        try:
-            if apply_color is not None:
-                obj_rgb = apply_color(obj_rgb)
-            if obj_rgb.size != (int_out_w, int_out_h):
-                obj_thumb = obj_rgb.resize((int_out_w, int_out_h), Image.LANCZOS)
-            else:
-                obj_thumb = obj_rgb.copy()
-            return obj_thumb
-        finally:
-            try:
-                obj_rgb.close()
-            except Exception:
-                pass
-    finally:
-        try:
-            obj_region.close()
-        except Exception:
-            pass
+    if int_lw * int_lh > 4096 ** 2 and _use_small_tile_buffers():
+        return _resize_region_in_blocks(
+            slide, (0, 0), int_level, (int_lw, int_lh), (int_out_w, int_out_h),
+            (2048, 2048), apply_color, check_cancelled,
+        )
+    obj_rgb = _correct_region(slide.read_region((0, 0), int_level, (int_lw, int_lh)), apply_color)
+    if obj_rgb.size == (int_out_w, int_out_h):
+        return obj_rgb
+    with closing(obj_rgb):
+        return obj_rgb.resize((int_out_w, int_out_h), Image.LANCZOS)
 
 
 def generate_standard_thumbnail_cache(
@@ -190,6 +285,8 @@ def generate_standard_thumbnail_cache(
     tiles_dir: Path,
     apply_color=None,
     sizes: tuple[int, ...] = (300, 420, 2048),
+    *,
+    check_cancelled=None,
 ) -> None:
     """Render common UI thumbnail sizes from one pyramid read.
 
@@ -209,7 +306,7 @@ def generate_standard_thumbnail_cache(
 
     int_master_size = max(tuple_sizes)
     obj_master = render_pyramid_thumbnail(
-        slide, int_master_size, apply_color=apply_color
+        slide, int_master_size, apply_color=apply_color, check_cancelled=check_cancelled,
     )
     try:
         tiles_dir.mkdir(parents=True, exist_ok=True)
@@ -224,9 +321,9 @@ def generate_standard_thumbnail_cache(
                 obj_output.thumbnail((int_size, int_size), Image.LANCZOS)
             try:
                 if not path_output.is_file():
-                    obj_output.save(str(path_output), "JPEG", quality=85)
+                    _save_jpeg(obj_output, path_output, 85)
                 if int_size == 300 and not path_legacy.is_file():
-                    obj_output.save(str(path_legacy), "JPEG", quality=85)
+                    _save_jpeg(obj_output, path_legacy, 85)
             finally:
                 obj_output.close()
     finally:
@@ -426,21 +523,27 @@ def source_marker_matches_file_stat(payload: dict, file_path: str) -> bool:
     )
 
 
+def _read_tile_marker(path: Path) -> Optional[dict]:
+    try:
+        marker = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return marker if isinstance(marker, dict) else None
+
+
 def read_complete_marker(filename: str, file_path: str = "") -> Optional[dict]:
-    """text JSON text text text. text text/textJSON(legacy touch)/text text text None."""
     if not file_path:
         return None
-    tiles_dir = get_tiles_dir_for_path(file_path)
-    path = tiles_dir / COMPLETE_MARKER_NAME
-    if not path.exists():
-        return None
+    return _read_tile_marker(get_tiles_dir_for_path(file_path) / COMPLETE_MARKER_NAME)
+
+
+def _write_tile_marker(path: Path, data: dict) -> None:
+    temporary = path.with_name(f"{path.name}.{threading.get_ident()}.tmp")
     try:
-        str_text = path.read_text(encoding="utf-8").strip()
-        if not str_text:
-            return None  # legacy touch file (size 0)
-        return json.loads(str_text)
-    except Exception:
-        return None
+        temporary.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def _write_complete_marker(
@@ -458,10 +561,7 @@ def _write_complete_marker(
         "source": slide_source_signature(slide, file_path) if slide is not None and file_path else {},
         "generated_at": datetime.now(timezone.utc).isoformat(),
     }
-    (tiles_dir / COMPLETE_MARKER_NAME).write_text(
-        json.dumps(dict_marker, ensure_ascii=False),
-        encoding="utf-8",
-    )
+    _write_tile_marker(tiles_dir / COMPLETE_MARKER_NAME, dict_marker)
 
 
 def _save_jpeg(obj_img: Image.Image, path: Path, quality: int) -> None:
@@ -498,6 +598,13 @@ def _mark_blank_tile(path_tile: Path) -> None:
 
 def _tile_result_exists(path_tile: Path) -> bool:
     return path_tile.is_file() or blank_tile_marker_exists(path_tile)
+
+
+def _store_tile_or_blank(image: Image.Image, path: Path, *, store_blank: bool = False) -> None:
+    if store_blank or _image_has_visible_content(image):
+        _save_jpeg(image, path, settings.TILE_QUALITY)
+    else:
+        _mark_blank_tile(path)
 
 
 def tiles_are_valid(filename: str, file_path: str) -> bool:
@@ -557,6 +664,18 @@ def tiles_marker_matches_file(filename: str, file_path: str) -> bool:
     return source_marker_matches_file_stat(dict_marker, file_path)
 
 
+def tile_cache_matches_file(filename: str, file_path: str) -> bool:
+    """Check the source of a complete cache or an interrupted generation."""
+    root = get_tiles_dir_for_path(file_path)
+    if (root / COMPLETE_MARKER_NAME).exists():
+        return tiles_marker_matches_file(filename, file_path)
+    partial_path = root / PARTIAL_MARKER_NAME
+    if not partial_path.exists():
+        return True
+    marker = _read_tile_marker(partial_path) or {}
+    return marker.get("version") == COMPLETE_MARKER_VERSION and source_marker_matches_file_stat(marker, file_path)
+
+
 def invalidate_tiles(filename: str, file_path: str = "") -> None:
     """text text text text ??text text text."""
     if not file_path:
@@ -569,7 +688,7 @@ def invalidate_tiles(filename: str, file_path: str = "") -> None:
 # ?? text text ??
 
 class TileGenProgress:
-    __slots__ = ("total_tiles", "generated_tiles", "current_level", "status", "error")
+    __slots__ = ("total_tiles", "generated_tiles", "current_level", "status", "error", "future")
 
     def __init__(self):
         self.total_tiles = 0
@@ -577,9 +696,16 @@ class TileGenProgress:
         self.current_level = -1
         self.status = "pending"  # pending | generating | completed | error
         self.error = None
+        self.future: Future | None = None
+
+    @property
+    def active(self) -> bool:
+        return self.future is not None and not self.future.done()
 
     @property
     def progress(self):
+        if self.status == "completed":
+            return 100
         if self.total_tiles == 0:
             return 0
         return min(100, int(self.generated_tiles / self.total_tiles * 100))
@@ -644,26 +770,33 @@ def is_generation_running(filename: str, file_path: str = "") -> bool:
         return False
     progress_key = slide_cache_key(file_path)
     with _progress_lock:
-        return _progress.get(progress_key, None) is not None and _progress[progress_key].status == "generating"
+        progress = _progress.get(progress_key)
+        return progress is not None and progress.active
 
 
 def any_generation_running() -> bool:
     with _progress_lock:
-        return any(progress.status == "generating" for progress in _progress.values())
+        return any(progress.active for progress in _progress.values())
 
 
-def start_generation(filename: str, file_path: str):
-    """text text text text text (text text/text text text)"""
-    if tiles_marker_matches_file(filename, file_path):
-        return
-
+def start_generation(filename: str, file_path: str, *, executor: Executor | None = None) -> Future | None:
+    """Reserve one whole-slide job per source, regardless of which caller queued it."""
     progress_key = slide_cache_key(file_path)
     with _progress_lock:
-        if progress_key in _progress and _progress[progress_key].status == "generating":
-            return  # text text text
-
-    from app.cpu_layout import tile_executor
-    tile_executor.submit(_generate_tiles, filename, file_path)
+        progress = _progress.get(progress_key)
+        if progress is not None and progress.active:
+            return progress.future
+        if tiles_marker_matches_file(filename, file_path):
+            return None
+        if get_memory_budget().critical:
+            return None
+        if executor is None:
+            from app.cpu_layout import tile_executor
+            executor = tile_executor
+        progress = TileGenProgress()
+        progress.future = executor.submit(_generate_tiles, filename, file_path, progress)
+        _progress[progress_key] = progress
+        return progress.future
 
 
 def _stage2_coord_for_tile(level: int, tile_x: int, tile_y: int) -> tuple[int, int]:
@@ -714,6 +847,8 @@ def queue_completed_cache_tile_repair(
     tile_y: int,
 ) -> bool:
     """Queue one missing tile without restarting a completed pyramid."""
+    if get_memory_budget().critical:
+        return False
     path_target = _target_tile_path_for_file(file_path, level, tile_x, tile_y)
     if _tile_result_exists(path_target) or not tiles_marker_matches_file(filename, file_path):
         return False
@@ -726,6 +861,8 @@ def queue_completed_cache_tile_repair(
 
     def _repair() -> None:
         try:
+            if get_memory_budget().critical:
+                return
             generate_priority_single_tile(
                 filename,
                 file_path,
@@ -766,7 +903,7 @@ def _get_priority_block_lock(progress_key: str, tx2: int, ty2: int) -> threading
 
 def request_priority_tile(filename: str, file_path: str, level: int, tile_x: int, tile_y: int) -> None:
     """Prioritize the stage-1 block(s) that contain a viewer-requested tile."""
-    if tiles_marker_matches_file(filename, file_path):
+    if get_memory_budget().critical or tiles_marker_matches_file(filename, file_path):
         return
     progress_key = slide_cache_key(file_path)
     with _priority_lock:
@@ -860,6 +997,11 @@ def _tile_intersects_data_envelope(slide, level: int, tile_x: int, tile_y: int) 
     return any(_rects_intersect(tile_rect, rect) for rect in rects)
 
 
+def _stage0_children(tx1: int, ty1: int, nx0: int, ny0: int) -> list[tuple[int, int]]:
+    return [(x, y) for y in range(ty1 * 4, min(ny0, ty1 * 4 + 4))
+            for x in range(tx1 * 4, min(nx0, tx1 * 4 + 4))]
+
+
 def _generate_stage1_block(
     slide,
     _to_srgb,
@@ -869,61 +1011,63 @@ def _generate_stage1_block(
     ty1: int,
     int_nx0: int,
     int_ny0: int,
+    *,
+    check_cancelled=None,
 ) -> tuple[bool, int, int]:
     int_read_size1 = STAGE_READ_SIZE[1]
     int_tile_out = TILE_SIZE_OUT
     path_tile1 = stage1_dir / f"{tx1}_{ty1}.jpeg"
-    bool_stage1_saved = _tile_result_exists(path_tile1)
-    int_stage0_count = 0
+    children = _stage0_children(tx1, ty1, int_nx0, int_ny0)
+    missing_children = [(x, y) for x, y in children if not _tile_result_exists(stage0_dir / f"{x}_{y}.jpeg")]
+    if not missing_children and _tile_result_exists(path_tile1):
+        return True, len(children), 0
+
+    if _use_small_tile_buffers():
+        if not _tile_result_exists(path_tile1):
+            location = (tx1 * int_read_size1, ty1 * int_read_size1)
+            tile = render_tile_rgb(
+                slide, location, int_read_size1, int_tile_out, _to_srgb,
+                bounded=True, check_cancelled=check_cancelled,
+            )
+            with closing(tile):
+                _store_tile_or_blank(tile, path_tile1)
+        for x, y in missing_children:
+            path = stage0_dir / f"{x}_{y}.jpeg"
+            if not _tile_result_exists(path):
+                location = (x * int_tile_out, y * int_tile_out)
+                tile = render_tile_rgb(
+                    slide, location, int_tile_out, int_tile_out, _to_srgb,
+                    bounded=True, check_cancelled=check_cancelled,
+                )
+                with closing(tile):
+                    _store_tile_or_blank(tile, path)
+        return _tile_result_exists(path_tile1), len(children), 1
 
     obj_region = slide.read_region(
         (tx1 * int_read_size1, ty1 * int_read_size1),
         0,
         (int_read_size1, int_read_size1),
     )
-    obj_rgb = _to_srgb(image_to_white_rgb(obj_region))
-    try:
+    with closing(_correct_region(obj_region, _to_srgb)) as obj_rgb:
         if not _tile_result_exists(path_tile1):
             obj_tile1 = obj_rgb.resize((int_tile_out, int_tile_out), Image.LANCZOS)
             try:
-                if _image_has_visible_content(obj_tile1):
-                    _save_jpeg(obj_tile1, path_tile1, settings.TILE_QUALITY)
-                else:
-                    _mark_blank_tile(path_tile1)
-                bool_stage1_saved = True
+                _store_tile_or_blank(obj_tile1, path_tile1)
             finally:
                 obj_tile1.close()
 
-        for sub_ty in range(4):
-            for sub_tx in range(4):
-                tx0 = tx1 * 4 + sub_tx
-                ty0 = ty1 * 4 + sub_ty
-                if tx0 >= int_nx0 or ty0 >= int_ny0:
-                    continue
-                path_tile0 = stage0_dir / f"{tx0}_{ty0}.jpeg"
-                if _tile_result_exists(path_tile0):
-                    int_stage0_count += 1
-                    continue
-                int_bx = sub_tx * int_tile_out
-                int_by = sub_ty * int_tile_out
-                obj_tile0 = obj_rgb.crop(
-                    (int_bx, int_by, int_bx + int_tile_out, int_by + int_tile_out)
-                )
-                try:
-                    if _image_has_visible_content(obj_tile0):
-                        _save_jpeg(obj_tile0, path_tile0, settings.TILE_QUALITY)
-                    else:
-                        _mark_blank_tile(path_tile0)
-                    int_stage0_count += 1
-                finally:
-                    obj_tile0.close()
-        return _tile_result_exists(path_tile1), int_stage0_count, 1
-    finally:
-        obj_region.close()
-        try:
-            obj_rgb.close()
-        except Exception:
-            pass
+        for tx0, ty0 in missing_children:
+            path_tile0 = stage0_dir / f"{tx0}_{ty0}.jpeg"
+            if _tile_result_exists(path_tile0):
+                continue
+            int_bx = (tx0 % 4) * int_tile_out
+            int_by = (ty0 % 4) * int_tile_out
+            obj_tile0 = obj_rgb.crop((int_bx, int_by, int_bx + int_tile_out, int_by + int_tile_out))
+            try:
+                _store_tile_or_blank(obj_tile0, path_tile0)
+            finally:
+                obj_tile0.close()
+        return _tile_result_exists(path_tile1), len(children), 1
 
 
 def _compose_stage2_from_stage1(
@@ -1006,7 +1150,7 @@ def generate_priority_single_tile(
         return False
     path_target = _target_tile_path_for_file(file_path, level, tile_x, tile_y)
     if _tile_result_exists(path_target):
-        if not (get_tiles_dir_for_path(file_path) / COMPLETE_MARKER_NAME).exists() or tiles_marker_matches_file(filename, file_path):
+        if tile_cache_matches_file(filename, file_path):
             return True
         invalidate_tiles(filename, file_path)
     if level < 0 or level >= STAGE_COUNT:
@@ -1019,7 +1163,7 @@ def generate_priority_single_tile(
         if _cancelled():
             return False
         if _tile_result_exists(path_target):
-            if not (get_tiles_dir_for_path(file_path) / COMPLETE_MARKER_NAME).exists() or tiles_marker_matches_file(filename, file_path):
+            if tile_cache_matches_file(filename, file_path):
                 return True
             invalidate_tiles(filename, file_path)
 
@@ -1044,41 +1188,23 @@ def generate_priority_single_tile(
             if not _tile_intersects_data_envelope(slide, level, tile_x, tile_y):
                 return False
 
-            obj_region = read_region_for_output(
-                slide,
-                (tile_x * int_read_size, tile_y * int_read_size),
-                (int_read_size, int_read_size),
-                (TILE_SIZE_OUT, TILE_SIZE_OUT),
-            )
-            obj_rgb = None
+            def check_cancelled() -> None:
+                if _cancelled():
+                    raise InterruptedError("Tile request cancelled")
+
             try:
-                if _cancelled():
-                    return False
-                obj_rgb = _to_srgb(image_to_white_rgb(obj_region))
-                if _cancelled():
-                    return False
-                if obj_rgb.size != (TILE_SIZE_OUT, TILE_SIZE_OUT):
-                    obj_tile = obj_rgb.resize((TILE_SIZE_OUT, TILE_SIZE_OUT), Image.LANCZOS)
-                else:
-                    obj_tile = obj_rgb
-                try:
+                with closing(render_tile_rgb(
+                    slide, (tile_x * int_read_size, tile_y * int_read_size),
+                    int_read_size, TILE_SIZE_OUT, _to_srgb, check_cancelled=check_cancelled,
+                )) as tile:
                     if _cancelled():
                         return False
-                    if store_blank or _image_has_visible_content(obj_tile):
-                        _save_jpeg(obj_tile, path_target, settings.TILE_QUALITY)
-                    else:
-                        _mark_blank_tile(path_target)
-                finally:
-                    if obj_tile is not obj_rgb:
-                        obj_tile.close()
+                    _store_tile_or_blank(tile, path_target, store_blank=store_blank)
                 return _tile_result_exists(path_target)
-            finally:
-                obj_region.close()
-                try:
-                    if obj_rgb is not None:
-                        obj_rgb.close()
-                except Exception:
-                    pass
+            except InterruptedError:
+                if _cancelled():
+                    return False
+                raise
         finally:
             if bool_close_slide:
                 try:
@@ -1099,7 +1225,7 @@ def generate_priority_tile_block(
     """Generate the stage-1 block(s) needed for a requested tile immediately."""
     path_target = _target_tile_path_for_file(file_path, level, tile_x, tile_y)
     if _tile_result_exists(path_target):
-        if not (get_tiles_dir_for_path(file_path) / COMPLETE_MARKER_NAME).exists() or tiles_marker_matches_file(filename, file_path):
+        if tile_cache_matches_file(filename, file_path):
             return True
         invalidate_tiles(filename, file_path)
 
@@ -1108,7 +1234,7 @@ def generate_priority_tile_block(
     lock = _get_priority_block_lock(progress_key, tx2, ty2)
     with lock:
         if _tile_result_exists(path_target):
-            if not (get_tiles_dir_for_path(file_path) / COMPLETE_MARKER_NAME).exists() or tiles_marker_matches_file(filename, file_path):
+            if tile_cache_matches_file(filename, file_path):
                 return True
             invalidate_tiles(filename, file_path)
 
@@ -1194,156 +1320,108 @@ def generate_priority_tile_block(
                     pass
 
 
-def _generate_tiles(filename: str, file_path: str):
-    """text text text ??text text(text text)text text text text text text text"""
-    progress = TileGenProgress()
+def _generate_tiles(filename: str, file_path: str, progress: TileGenProgress) -> None:
     progress_key = slide_cache_key(file_path)
-    with _progress_lock:
-        _progress[progress_key] = progress
-
     tiles_dir = get_tiles_dir_for_path(file_path)
-    bool_completed = False
+    partial_path = tiles_dir / PARTIAL_MARKER_NAME
+    slide = None
 
     try:
-        if tiles_dir.exists() and (tiles_dir / COMPLETE_MARKER_NAME).exists() and not tiles_are_valid(filename, file_path):
-            shutil.rmtree(tiles_dir, ignore_errors=True)
-        slide = _open_slide(file_path)
-
-        # text text text callable (ICC ??NDP LUT ??raw text).
-        # text text ICC text "text text text" text ??transform text
-        # text text text text text text.
-        str_icc_hash = _slide_icc_hash(slide)
-        _to_srgb, dict_color_meta = build_color_corrector(slide)
-        bool_icc_applied = bool(dict_color_meta.get("icc_applied"))
-        if str_icc_hash is not None and not bool_icc_applied:
-            print(f"[tile_generator] WARN {filename}: ICC profile detected but no color transform was applied")
-        # NDP LUT text text text text text text text ??text.
-
-        # 3text stage text ??text level 0 text text downsample [1, 4, 8] text text
-        int_w0, int_h0 = slide.dimensions
-
-        # text stage text text text (nx, ny) text
-        list_stage_nx = []
-        list_stage_ny = []
-        int_total_tiles = 0
-        for int_stage in range(STAGE_COUNT):
-            int_scene_tile = STAGE_READ_SIZE[int_stage]
-            int_nx = max(1, math.ceil(int_w0 / int_scene_tile))
-            int_ny = max(1, math.ceil(int_h0 / int_scene_tile))
-            list_stage_nx.append(int_nx)
-            list_stage_ny.append(int_ny)
-            int_total_tiles += int_nx * int_ny
-
-        progress.total_tiles = int_total_tiles
+        _yield_background_generation_to_viewer()
+        if (tiles_dir / COMPLETE_MARKER_NAME).exists():
+            if tiles_marker_matches_file(filename, file_path):
+                progress.status = "completed"
+                return
+            shutil.rmtree(tiles_dir)
+        if not tile_cache_matches_file(filename, file_path):
+            shutil.rmtree(tiles_dir)
+        tiles_dir.mkdir(parents=True, exist_ok=True)
+        source_marker = {"version": COMPLETE_MARKER_VERSION, "source": _associated_label_source_stat(file_path)}
+        _write_tile_marker(partial_path, source_marker)
         progress.status = "generating"
 
-        # Give the slide-open response time to reach the browser.  If the user
-        # immediately starts viewing, subsequent cache reads yield to the
-        # latency-sensitive on-demand tile path.
+        slide = _open_slide(file_path)
+        icc_hash = _slide_icc_hash(slide)
+        to_srgb, color_meta = build_color_corrector(slide)
+        icc_applied = bool(color_meta.get("icc_applied"))
+        if icc_hash is not None and not icc_applied:
+            print(f"[tile_generator] WARN {filename}: ICC profile detected but no color transform was applied")
+
+        # Yield between reads so an interactive viewer can take priority.
         time.sleep(0.2)
         _yield_background_generation_to_viewer()
-
-        # text text text
         generate_standard_thumbnail_cache(
-            slide,
-            tiles_dir,
-            apply_color=_to_srgb,
+            slide, tiles_dir, apply_color=to_srgb,
+            check_cancelled=_yield_background_generation_to_viewer,
         )
         _yield_background_generation_to_viewer()
         generate_associated_label_cache(slide, tiles_dir, file_path)
 
-        # stage text text
-        for int_stage in range(STAGE_COUNT):
-            (tiles_dir / str(int_stage)).mkdir(parents=True, exist_ok=True)
-        stage0_dir = tiles_dir / "0"
-        stage1_dir = tiles_dir / "1"
-        stage2_dir = tiles_dir / "2"
-
-        int_read_size2 = STAGE_READ_SIZE[2]   # 8192
-        int_read_size1 = STAGE_READ_SIZE[1]   # 4096
-        int_nx2 = list_stage_nx[2]
-        int_ny2 = list_stage_ny[2]
-        int_nx1 = list_stage_nx[1]
-        int_ny1 = list_stage_ny[1]
-        int_nx0 = list_stage_nx[0]
-        int_ny0 = list_stage_ny[0]
-
-        list_stage1_coords = _stage1_coords_with_data(slide, int_nx1, int_ny1, int_read_size1)
-        set_done_stage1: set[tuple[int, int]] = set()
-        while len(set_done_stage1) < len(list_stage1_coords):
+        width, height = slide.dimensions
+        dimensions = [(max(1, math.ceil(width / span)), max(1, math.ceil(height / span)))
+                      for span in STAGE_READ_SIZE]
+        (nx0, ny0), (nx1, ny1), (nx2, ny2) = dimensions
+        stage0_dir, stage1_dir, stage2_dir = [tiles_dir / str(level) for level in range(STAGE_COUNT)]
+        stage1_coords = _stage1_coords_with_data(slide, nx1, ny1, STAGE_READ_SIZE[1])
+        stage2_coords = _stage2_coords_with_data(slide, nx2, ny2, STAGE_READ_SIZE[2])
+        progress.total_tiles = len(stage1_coords) + len(stage2_coords) + sum(
+            len(_stage0_children(x, y, nx0, ny0)) for x, y in stage1_coords
+        )
+        done_stage1: set[tuple[int, int]] = set()
+        progress.current_level = 1
+        while len(done_stage1) < len(stage1_coords):
             _yield_background_generation_to_viewer()
-            coord_stage1 = _next_stage1_coord(progress_key, list_stage1_coords, set_done_stage1)
-            if coord_stage1 is None:
-                break
-            tx1, ty1 = coord_stage1
-            set_done_stage1.add(coord_stage1)
-
-            progress.current_level = 1
-            _generate_stage1_block(slide, _to_srgb, stage0_dir, stage1_dir, tx1, ty1, int_nx0, int_ny0)
-            progress.generated_tiles += 1
-
-            progress.current_level = 0
-            for sub_ty in range(4):
-                for sub_tx in range(4):
-                    tx0 = tx1 * 4 + sub_tx
-                    ty0 = ty1 * 4 + sub_ty
-                    if tx0 < int_nx0 and ty0 < int_ny0:
-                        progress.generated_tiles += 1
+            coordinates = _next_stage1_coord(progress_key, stage1_coords, done_stage1)
+            if coordinates is None:
+                raise RuntimeError("Tile work list ended before all blocks were generated")
+            x, y = coordinates
+            stage1_saved, stage0_count, _ = _generate_stage1_block(
+                slide, to_srgb, stage0_dir, stage1_dir, x, y, nx0, ny0,
+                check_cancelled=_yield_background_generation_to_viewer,
+            )
+            if not stage1_saved:
+                raise RuntimeError(f"Tile block {x},{y} was not saved")
+            done_stage1.add(coordinates)
+            progress.generated_tiles += 1 + stage0_count
 
         progress.current_level = 2
-        list_stage2_coords = _stage2_coords_with_data(slide, int_nx2, int_ny2, int_read_size2)
-        for tx2, ty2 in list_stage2_coords:
+        for x, y in stage2_coords:
             _yield_background_generation_to_viewer()
-            _compose_stage2_from_stage1(
-                stage1_dir,
-                stage2_dir,
-                tx2,
-                ty2,
-                int_nx1,
-                int_ny1,
-                require_all_children=False,
-            )
+            saved = _compose_stage2_from_stage1(stage1_dir, stage2_dir, x, y, nx1, ny1, require_all_children=False)
+            if not saved and not generate_priority_single_tile(filename, file_path, 2, x, y, slide, to_srgb):
+                raise RuntimeError(f"Overview tile {x},{y} was not saved")
             progress.generated_tiles += 1
 
-        # text text ??text text ICC text + text text text text
-        _write_complete_marker(
-            tiles_dir,
-            str_icc_hash=str_icc_hash,
-            bool_icc_applied=bool_icc_applied,
-            slide=slide,
-            file_path=file_path,
-        )
-        bool_completed = True
-        progress.generated_tiles = progress.total_tiles
+        if not source_marker_matches_file_stat(source_marker, file_path):
+            raise RuntimeError("Slide source changed during tile generation")
+        _write_complete_marker(tiles_dir, icc_hash, icc_applied, slide=slide, file_path=file_path)
+        partial_path.unlink(missing_ok=True)
         progress.status = "completed"
-        slide.close()
 
-        # DB text text (text text ??text text text)
         try:
             from app import slide_store
             slide_store.mark_tiles_ready_threadsafe(file_path)
-        except Exception as e:
-            print(f"[tile_generator] mark_tiles_ready failed ({filename}): {e}")
-
-    except Exception as e:
+        except Exception as exc:
+            print(f"[tile_generator] mark_tiles_ready failed ({filename}): {exc}")
+    except _TileGenerationDeferred as exc:
+        progress.status = "pending"
+        progress.error = str(exc)
+    except Exception as exc:
         progress.status = "error"
-        progress.error = str(e)
+        progress.error = str(exc)
+        print(f"[tile_generator] generation failed ({filename}): {exc}")
     finally:
-        # text text text ??text text text text text .complete text
-        # text text text text. text text tiles_are_valid text
-        # False text text invalidate_tiles text text text, text text
-        # text 404/text text text text text text text text text.
-        # thumbnail text text text text text text overwrite text text text.
-        if not bool_completed and tiles_dir.exists():
+        if slide is not None:
             try:
-                shutil.rmtree(tiles_dir, ignore_errors=True)
-                print(f"[tile_generator] removed incomplete tile directory: {tiles_dir}")
-            except Exception as exc_cleanup:
-                print(f"[tile_generator] cleanup failed ({filename}): {exc_cleanup}")
+                slide.close()
+            except Exception as exc:
+                print(f"[tile_generator] slide close failed ({filename}): {exc}")
 
-        # text text text text text progress text
-        def _cleanup():
-            time.sleep(60)
+        def expire_progress():
             with _progress_lock:
-                _progress.pop(progress_key, None)
-        threading.Thread(target=_cleanup, daemon=True).start()
+                if _progress.get(progress_key) is progress:
+                    _progress.pop(progress_key, None)
+
+        timer = threading.Timer(60, expire_progress)
+        timer.daemon = True
+        timer.start()
