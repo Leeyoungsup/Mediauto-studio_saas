@@ -11,6 +11,52 @@ from app.memory_budget import GIB, MemoryBudget
 from app.routers import slides
 
 
+@pytest.mark.parametrize("total_ram", [32, 64])
+def test_philips_groups_missing_detail_tiles_by_row(tmp_path, monkeypatch, total_ram):
+    monkeypatch.setattr(tiles, "TILE_SIZE_OUT", 4)
+    monkeypatch.setattr(tiles, "STAGE_READ_SIZE", [4, 16, 32])
+    monkeypatch.setattr(tiles, "get_memory_budget", lambda: MemoryBudget(total_ram * GIB, 16 * GIB))
+    slide = philips_proxy.PhilipsSlideProxy.__new__(philips_proxy.PhilipsSlideProxy)
+    slide.level_downsamples = [1, 4]
+    reads = []
+
+    def read_region(location, level, size):
+        reads.append((location, level, size))
+        left, top = location
+        width, height = size
+        image = Image.new("RGBA", size)
+        image.putdata([(left + x, top + y, 90, 255) for y in range(height) for x in range(width)])
+        return image
+
+    slide.read_region = read_region
+    saved = {}
+
+    def store_tile(image, path):
+        saved[path] = image.getpixel((0, 0)), image.getpixel((3, 3))
+        tiles._mark_blank_tile(path)
+
+    monkeypatch.setattr(tiles, "_store_tile_or_blank", store_tile)
+    stage0, stage1 = tmp_path / "0", tmp_path / "1"
+    # Skip an entire cached row and preserve a cached tile inside a missing row.
+    for x in range(4, 8):
+        tiles._mark_blank_tile(stage0 / f"{x}_8.jpeg")
+    tiles._mark_blank_tile(stage0 / "5_9.jpeg")
+    check_cancelled = Mock()
+    assert tiles._generate_stage1_block(
+        slide, lambda image: image, stage0, stage1, 1, 2, 8, 11,
+        check_cancelled=check_cancelled,
+    ) == (True, 12, 1)
+    assert reads == [
+        ((16, 32), 1, (4, 4)),
+        ((16, 36), 0, (16, 4)),
+        ((16, 40), 0, (16, 4)),
+    ]
+    assert check_cancelled.call_count == len(reads)
+    assert stage0 / "5_9.jpeg" not in saved
+    assert saved[stage0 / "6_9.jpeg"] == ((24, 36, 90), (27, 39, 90))
+    assert saved[stage0 / "7_10.jpeg"] == ((28, 40, 90), (31, 43, 90))
+
+
 def test_whole_slide_generation_is_reserved_while_waiting_for_executor(tmp_path, monkeypatch):
     monkeypatch.setattr(tiles, "_progress", {})
     monkeypatch.setattr(tiles.settings, "TILES_DIR", str(tmp_path / "tiles"))

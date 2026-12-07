@@ -4,6 +4,8 @@ import threading
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
+import pytest
+
 from app.routers import cell_annotation as ca
 from app.cpu_layout import viewer_executor
 
@@ -47,13 +49,22 @@ def test_assistance_filter_and_encoding_leave_event_loop_and_viewer_free(monkeyp
     asyncio.run(run())
 
 
-def test_assistance_metadata_encoding_in_worker(monkeypatch):
+@pytest.mark.parametrize("include_labels", [False, True])
+def test_assistance_encoding_in_worker_uses_current_slide_identity(monkeypatch, include_labels):
     main_thread = threading.get_ident()
-    monkeypatch.setattr(ca, '_slide_info', lambda _: object())
+    info = SimpleNamespace(file_path='project/slide.ndpi')
+    slide_id = ca.slide_cache_key(info.file_path)
+    monkeypatch.setattr(ca, '_slide_info', lambda _: info)
     def read(_):
         assert threading.get_ident() != main_thread
-        return {'total_labels':2, 'classes': []}
-    monkeypatch.setattr(ca, '_read_assistance_status', read)
+        payload = {'total_labels': 2, 'classes': [], 'slide_id': 'old', 'slide_cache_key': 'old'}
+        if include_labels:
+            payload['labels'] = [[], []]
+        return payload
+    monkeypatch.setattr(ca, '_read_assistance_file' if include_labels else '_read_assistance_status', read)
     request = SimpleNamespace(is_disconnected=AsyncMock(return_value=False))
-    result = asyncio.run(ca.get_wsi_labeling_assistance(request, 'slide', False))
-    assert json.loads(result.body) == {'classes': [], 'total_labels':2, 'total_model_bbox_labels':0, 'exists':True}
+    result = asyncio.run(ca.get_wsi_labeling_assistance(request, slide_id, include_labels))
+    payload = json.loads(result.body)
+    assert payload['slide_id'] == payload['slide_cache_key'] == slide_id
+    assert payload['exists'] and payload['total_labels'] == 2
+    assert ('labels' in payload) == include_labels

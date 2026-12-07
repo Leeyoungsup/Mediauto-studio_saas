@@ -19,6 +19,7 @@ import os
 import sys
 import mmap
 import time
+from contextlib import closing
 from pathlib import Path
 
 from philips_cli import _json_default, _load_openphi, _prime_sdk_dll_paths
@@ -94,13 +95,19 @@ def _thumbnail(req):
     return data
 
 
+def _rgba_bytes(image):
+    if image.mode == "RGBA":
+        return image.tobytes()
+    with closing(image.convert("RGBA")) as rgba:
+        return rgba.tobytes()
+
+
 def _write_shared_image(req, image):
     shm_name = req.get("shm_name")
     shm_size = int(req.get("shm_size") or 0)
     if not shm_name or shm_size <= 0:
         return None
-    image_rgba = image.convert("RGBA")
-    raw = image_rgba.tobytes()
+    raw = _rgba_bytes(image)
     if len(raw) > shm_size:
         raise ValueError("shared memory buffer too small")
     mm = mmap.mmap(-1, shm_size, tagname=str(shm_name), access=mmap.ACCESS_WRITE)
@@ -113,7 +120,7 @@ def _write_shared_image(req, image):
         "encoding": "raw_rgba_shm",
         "shm_name": str(shm_name),
         "byte_count": len(raw),
-        "size": list(image_rgba.size),
+        "size": list(image.size),
         "mode": "RGBA",
     }
 
@@ -122,15 +129,14 @@ def _write_raw_file(req, image):
     output = req.get("output")
     if not output or not bool(req.get("raw_file")):
         return None
-    image_rgba = image.convert("RGBA")
-    raw = image_rgba.tobytes()
+    raw = _rgba_bytes(image)
     with open(output, "wb") as fh:
         fh.write(raw)
     return {
         "encoding": "raw_rgba_file",
         "output": str(Path(output).resolve()),
         "byte_count": len(raw),
-        "size": list(image_rgba.size),
+        "size": list(image.size),
         "mode": "RGBA",
     }
 
@@ -142,29 +148,25 @@ def _region(req):
         int(req["level"]),
         (int(req["width"]), int(req["height"])),
     )
-    shm_data = _write_shared_image(req, image)
-    raw_file_data = None if shm_data else _write_raw_file(req, image)
-    output = req.get("output")
-    if output and not raw_file_data:
-        image.save(output)
-    data = {
-        "ok": True,
-        "output": str(Path(output).resolve()) if output else "",
-        "size": list(image.size),
-        "mode": image.mode,
-    }
-    if shm_data:
-        data.update(shm_data)
+    with closing(image):
+        transport = _write_shared_image(req, image) or _write_raw_file(req, image)
+        if transport:
+            return dict(transport, ok=True)
+        output = req.get("output")
+        data = {
+            "ok": True,
+            "output": str(Path(output).resolve()) if output else "",
+            "size": list(image.size),
+            "mode": image.mode,
+        }
+        if output:
+            image.save(output)
+        if bool(req.get("return_image")) or not output:
+            with io.BytesIO() as buf:
+                image.save(buf, format="PNG")
+                data["encoding"] = "png_base64"
+                data["image_b64"] = base64.b64encode(buf.getvalue()).decode("ascii")
         return data
-    if raw_file_data:
-        data.update(raw_file_data)
-        return data
-    if bool(req.get("return_image")) or not output:
-        buf = io.BytesIO()
-        image.save(buf, format="PNG")
-        data["encoding"] = "png_base64"
-        data["image_b64"] = base64.b64encode(buf.getvalue()).decode("ascii")
-    return data
 
 
 def _smoke(_req):

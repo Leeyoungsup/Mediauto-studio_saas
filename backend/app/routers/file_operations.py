@@ -71,6 +71,7 @@ def _move_without_overwrite(source: Path, destination: Path) -> None:
         with source.open("rb") as original, destination.open("xb") as copied:
             try:
                 shutil.copyfileobj(original, copied, length=1024 * 1024)
+                copied.flush()
                 shutil.copystat(source, destination)
             except BaseException:
                 copied.close()

@@ -1754,11 +1754,12 @@ async def get_wsi_labeling_assistance(
         payload = _read_assistance_file(info) if include_labels else _read_assistance_status(info)
         if not payload:
             return JSONResponse({"slide_id": slide_id, "exists": False, "labels": []})
-        if include_labels:
-            payload = dict(payload, exists=True)
-        else:
-            payload = dict(_assistance_metadata(payload), exists=True)
-        return JSONResponse(payload)
+        if not include_labels:
+            payload = _assistance_metadata(payload)
+        # A saved result may have been generated before the slide was moved.
+        return JSONResponse(dict(
+            payload, slide_id=slide_id, slide_cache_key=slide_cache_key(info.file_path), exists=True,
+        ))
 
     response = await _run_cancelable_request(request, build_response, executor=assistance_executor)
     await _raise_if_disconnected(request)

@@ -26,6 +26,8 @@ import time
 from concurrent.futures import Executor, Future
 from contextlib import closing
 from datetime import datetime, timezone
+from itertools import groupby
+from operator import itemgetter
 from pathlib import Path
 from typing import Optional
 
@@ -1002,6 +1004,27 @@ def _stage0_children(tx1: int, ty1: int, nx0: int, ny0: int) -> list[tuple[int, 
             for x in range(tx1 * 4, min(nx0, tx1 * 4 + 4))]
 
 
+def _write_philips_detail_rows(slide, apply_color, stage0_dir, missing_children, tile_size, check_cancelled):
+    # The SDK runs in a separate process. Read up to four tiles per request
+    # while limiting the decoded region to a single row of detail tiles.
+    for y, row in groupby(missing_children, key=itemgetter(1)):
+        columns = [x for x, _ in row if not _tile_result_exists(stage0_dir / f"{x}_{y}.jpeg")]
+        if not columns:
+            continue
+        if check_cancelled:
+            check_cancelled()
+        first_x = columns[0]
+        width = (columns[-1] - first_x + 1) * tile_size
+        region = slide.read_region((first_x * tile_size, y * tile_size), 0, (width, tile_size))
+        with closing(_correct_region(region, apply_color)) as rgb:
+            for x in columns:
+                path = stage0_dir / f"{x}_{y}.jpeg"
+                if not _tile_result_exists(path):
+                    left = (x - first_x) * tile_size
+                    with closing(rgb.crop((left, 0, left + tile_size, tile_size))) as tile:
+                        _store_tile_or_blank(tile, path)
+
+
 def _generate_stage1_block(
     slide,
     _to_srgb,
@@ -1022,7 +1045,8 @@ def _generate_stage1_block(
     if not missing_children and _tile_result_exists(path_tile1):
         return True, len(children), 0
 
-    if _use_small_tile_buffers():
+    use_philips_rows = isinstance(slide, PhilipsSlideProxy)
+    if use_philips_rows or _use_small_tile_buffers():
         if not _tile_result_exists(path_tile1):
             location = (tx1 * int_read_size1, ty1 * int_read_size1)
             tile = render_tile_rgb(
@@ -1031,6 +1055,11 @@ def _generate_stage1_block(
             )
             with closing(tile):
                 _store_tile_or_blank(tile, path_tile1)
+        if use_philips_rows:
+            _write_philips_detail_rows(
+                slide, _to_srgb, stage0_dir, missing_children, int_tile_out, check_cancelled,
+            )
+            return _tile_result_exists(path_tile1), len(children), 1
         for x, y in missing_children:
             path = stage0_dir / f"{x}_{y}.jpeg"
             if not _tile_result_exists(path):

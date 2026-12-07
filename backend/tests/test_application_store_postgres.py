@@ -103,6 +103,8 @@ def test_relocate_slide_rekeys_saved_data(disposable_postgres, monkeypatch):
                 )
                 slide = await slides.find_one({"str_rel_path": destination_folder, "str_filename": filename})
                 assert slide["str_slide_id"] == destination_id
+                assert slide["str_full_path"] == "/tmp/slide.svs"
+                assert await slides.find_one({"str_rel_path": source_folder, "str_filename": filename}) is None
                 assert slide["str_status"] == "done"
                 patch = await patches.find_one({"str_slide_id": destination_id, "str_patch_id": "patch_1"})
                 assert patch["str_termination_status"] == "completed"

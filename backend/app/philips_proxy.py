@@ -374,14 +374,14 @@ def _image_from_bridge_response(
         if size[0] > 0 and size[1] > 0 and byte_count > 0:
             shm_map.seek(0)
             raw = shm_map.read(byte_count)
-            return Image.frombytes("RGBA", size, raw)
+            return Image.frombuffer("RGBA", size, raw, "raw", "RGBA", 0, 1)
     if data.get("encoding") == "raw_rgba_file":
         size = tuple(int(v) for v in data.get("size", (0, 0)))
         byte_count = int(data.get("byte_count") or 0)
         if size[0] > 0 and size[1] > 0 and byte_count > 0:
             with open(fallback_path, "rb") as fh:
                 raw = fh.read(byte_count)
-            return Image.frombytes("RGBA", size, raw)
+            return Image.frombuffer("RGBA", size, raw, "raw", "RGBA", 0, 1)
     image_b64 = data.get("image_b64")
     if image_b64:
         raw = base64.b64decode(str(image_b64))
@@ -467,13 +467,13 @@ class PhilipsSlideProxy:
         self._ensure_open()
         x, y = int(location[0]), int(location[1])
         width, height = int(size[0]), int(size[1])
-        use_raw_file = PHILIPS_RAW_FILE and PHILIPS_BRIDGE_MODE != "cli"
+        use_shm = _can_use_shared_memory(width, height)
+        use_raw_file = PHILIPS_RAW_FILE and not use_shm and PHILIPS_BRIDGE_MODE != "cli"
         return_image = (
-            not use_raw_file
+            not (use_raw_file or use_shm)
             and width * height <= PHILIPS_BYTES_MAX_PIXELS
             and PHILIPS_BRIDGE_MODE != "cli"
         )
-        use_shm = _can_use_shared_memory(width, height)
         shm_map: mmap.mmap | None = None
         with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tmp:
             out_path = tmp.name

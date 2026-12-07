@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 from unittest.mock import AsyncMock
 
@@ -79,6 +80,7 @@ def test_move_nested_slides_and_artifacts_preserving_names(project, monkeypatch)
     new_edit = old_edit.with_name(f"{new_id}_Stomach.json")
     assert new_edit.read_bytes() == b"edit"
     assert relocate.await_args_list[0].args[:5] == ("project/a/b", "project", "sample.svs", old_id, new_id)
+    assert relocate.await_args_list[0].args[5] == str(project / "sample.svs")
     assert relocate.await_args_list[0].args[-1][str(old_edit)] == str(new_edit)
     assert move_project().json()["moved"] == []
 
@@ -94,6 +96,23 @@ def test_move_rolls_back_slide_and_artifacts_when_database_update_fails(project,
     assert response.json()["skipped"][0]["path"] == "a/sample.svs"
     assert slide.is_file() and artifact.is_file()
     assert not (project / slide.name).exists()
+
+
+def test_cross_filesystem_move_preserves_tile_source_signature(project, monkeypatch):
+    slide = put(project, "a/sample.svs")
+    os.utime(slide, ns=(1_700_000_000_000_000_000,) * 2)
+    source = {"source": files.tile_generator._associated_label_source_stat(str(slide))}
+    destination = project / slide.name
+
+    def cross_device(*args):
+        raise OSError(files.EXDEV, "Cross-device link")
+
+    monkeypatch.setattr(files.os, "link", cross_device)
+    files._move_without_overwrite(slide, destination)
+
+    assert not slide.exists()
+    assert destination.read_bytes() == b"slide"
+    assert files.tile_generator.source_marker_matches_file_stat(source, str(destination))
 
 
 @pytest.mark.parametrize("role", ["viewer", "labeler"])
