@@ -55,7 +55,7 @@ class TileBlankMarkerTests(unittest.TestCase):
             with (
                 patch.object(tile_routes, "_find_and_open", return_value=info),
                 patch.object(tile_routes, "get_tiles_dir_for_path", return_value=path_root),
-                patch.object(tile_routes, "tiles_marker_matches_file", return_value=False),
+                patch.object(tile_routes, "tile_cache_matches_file", return_value=True),
                 patch.object(tile_routes, "notify_viewer_activity"),
             ):
                 response = asyncio.run(
@@ -75,7 +75,7 @@ class TileBlankMarkerTests(unittest.TestCase):
             with (
                 patch.object(tile_routes, "_find_and_open", return_value=info),
                 patch.object(tile_routes, "get_tiles_dir_for_path", return_value=path_root),
-                patch.object(tile_routes, "tiles_marker_matches_file", return_value=False),
+                patch.object(tile_routes, "tile_cache_matches_file", return_value=True),
                 patch.object(tile_routes, "notify_viewer_activity"),
             ):
                 response = asyncio.run(
@@ -84,6 +84,39 @@ class TileBlankMarkerTests(unittest.TestCase):
 
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response.headers["cache-control"], "public, max-age=604800")
+
+    def test_cached_raw_tile_can_convert_under_inline_load(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path_root = Path(temp_dir)
+            raw_path = path_root / "0" / "2_3.jpeg"
+            raw_path.parent.mkdir()
+            with Image.new("RGB", (32, 32), (120, 30, 80)) as image:
+                image.save(raw_path, "JPEG")
+            info = SimpleNamespace(file_path="/fake/slide.ndpi")
+
+            async def get_tiles():
+                return await asyncio.gather(*(
+                    tile_routes.get_tile_ndp(None, "slide-id", 0, 2, 3, {})
+                    for _ in range(3)
+                ))
+
+            with (
+                patch.object(tile_routes, "_find_and_open", return_value=info),
+                patch.object(tile_routes, "get_tiles_dir_for_path", return_value=path_root),
+                patch.object(tile_routes, "notify_viewer_activity"),
+                patch.object(tile_routes, "_INLINE_ACTIVE", 100),
+                patch.object(tile_routes, "_convert_cached_ndp_tile",
+                             wraps=tile_routes._convert_cached_ndp_tile) as convert,
+            ):
+                responses = asyncio.run(get_tiles())
+
+            path_ndp = path_root / "ndpmatch" / "0" / raw_path.name
+            self.assertTrue(path_ndp.is_file())
+            self.assertNotEqual(path_ndp.read_bytes(), raw_path.read_bytes())
+            for response in responses:
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(Path(response.path), path_ndp)
+            convert.assert_called_once_with(raw_path, path_ndp)
 
     def test_philips_new_blank_tile_is_served_on_first_request(self):
         with tempfile.TemporaryDirectory() as temp_dir:

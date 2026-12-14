@@ -38,7 +38,6 @@ from app.tile_generator import (
     queue_completed_cache_tile_repair,
     request_priority_tile,
     tile_cache_matches_file,
-    tiles_marker_matches_file,
 )
 from app.philips_proxy import is_philips_isyntax
 from app.priority import notify_viewer_activity
@@ -63,6 +62,7 @@ _INLINE_TIMEOUT_MS = {
 }
 _INLINE_PHILIPS_TIMEOUT_MS = max(50, int(os.environ.get("MEDIAUTO_TILE_INLINE_PHILIPS_TIMEOUT_MS", "650")))
 _INLINE_DICOM_TIMEOUT_MS = max(1000, int(os.environ.get("MEDIAUTO_TILE_INLINE_DICOM_TIMEOUT_MS", "8000")))
+_ndp_cache_jobs: dict[Path, asyncio.Future] = {}
 
 
 def _blank_tile_bytes() -> bytes:
@@ -119,6 +119,35 @@ def _consume_future_exception(fut) -> None:
         fut.exception()
     except BaseException:
         pass
+
+
+def _convert_cached_ndp_tile(raw_path: Path, ndp_path: Path) -> None:
+    from app.ndp_color_match import apply_ndp_fit
+
+    if ndp_path.is_file():
+        return
+    with Image.open(raw_path) as raw, closing(raw.convert("RGB")) as rgb:
+        with closing(apply_ndp_fit(rgb)) as ndp:
+            _save_jpeg_atomic(ndp, ndp_path, settings.TILE_QUALITY)
+
+
+async def _ndp_from_cached_tile(raw_path: Path, ndp_path: Path) -> None:
+    job = _ndp_cache_jobs.get(ndp_path)
+    if job is None:
+        # JPEG-only conversions share the bounded viewer pool without taking a
+        # slot reserved for on-demand WSI reads.
+        job = asyncio.get_running_loop().run_in_executor(
+            viewer_executor, _convert_cached_ndp_tile, raw_path, ndp_path
+        )
+        _ndp_cache_jobs[ndp_path] = job
+
+        def forget_job(done: asyncio.Future) -> None:
+            _ndp_cache_jobs.pop(ndp_path, None)
+            _consume_future_exception(done)
+
+        job.add_done_callback(forget_job)
+    # A viewer may pan away while another request still needs the same result.
+    await asyncio.shield(job)
 
 
 def _viewer_queue_size() -> int:
@@ -393,8 +422,8 @@ async def get_tile_ndp(
     filename = Path(info.file_path).name
     tiles_root = get_tiles_dir_for_path(info.file_path)
     _touch_slide_access(slide_id, tiles_root)
-    bool_cache_valid = tiles_marker_matches_file(filename, info.file_path)
-    if not bool_cache_valid and not tile_cache_matches_file(filename, info.file_path):
+    bool_cache_valid = tile_cache_matches_file(filename, info.file_path)
+    if not bool_cache_valid:
         invalidate_tiles(filename, info.file_path)
 
     path_ndp_tile = tiles_root / "ndpmatch" / str(level) / f"{tile_x}_{tile_y}.jpeg"
@@ -458,13 +487,23 @@ async def get_tile_ndp(
                 pass
 
     try:
+        if bool_cache_valid and path_raw_tile.is_file():
+            try:
+                await _ndp_from_cached_tile(path_raw_tile, path_ndp_tile)
+            except FileNotFoundError:
+                # The cache may have been evicted while the conversion queued.
+                pass
+            else:
+                return _jpeg_file_response(path_ndp_tile)
         content = await _run_viewer_job(request, _make_ndp_variant)
         return Response(
             content=content,
             media_type="image/jpeg",
             headers={"Cache-Control": "public, max-age=604800"},
         )
-    except HTTPException:
+    except HTTPException as exc:
+        if exc.status_code == 503:
+            return _pending_tile_response()
         raise
     except Exception as e:
         raise HTTPException(500, f"NDP text text text text: {e}")

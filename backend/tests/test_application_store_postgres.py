@@ -88,8 +88,8 @@ def test_relocate_slide_rekeys_saved_data(disposable_postgres, monkeypatch):
             source_folder, destination_folder = "move-project/folder", "move-project"
             filename = "slide.svs"
             slides = store.PostgresDocumentCollection("slides")
-            await slides.insert_one({"str_slide_id": source_id, "str_rel_path": source_folder,
-                                     "str_filename": filename, "str_status": "done"})
+            saved = await slides.insert_one({"str_slide_id": source_id, "str_rel_path": source_folder,
+                                             "str_filename": filename, "str_status": "done"})
             patches = store.PostgresDocumentCollection("patch_annotation_status")
             await patches.insert_one({"str_slide_id": source_id, "str_patch_id": "patch_1",
                                       "str_termination_status": "completed"})
@@ -97,9 +97,15 @@ def test_relocate_slide_rekeys_saved_data(disposable_postgres, monkeypatch):
             await edits.insert_one({"str_slide_id": source_id, "str_user_id": "doctor",
                                     "str_file_path": "/tmp/old-edit.json"})
             try:
+                with pytest.raises(ValueError, match="record changed"):
+                    await store.relocate_slide_documents(
+                        "different/folder", destination_folder, filename, source_id, destination_id,
+                        "/tmp/slide.svs", {}, expected_document_id=saved.inserted_id,
+                    )
                 await store.relocate_slide_documents(
                     source_folder, destination_folder, filename, source_id, destination_id,
                     "/tmp/slide.svs", {"/tmp/old-edit.json": "/tmp/new-edit.json"},
+                    expected_document_id=saved.inserted_id,
                 )
                 slide = await slides.find_one({"str_rel_path": destination_folder, "str_filename": filename})
                 assert slide["str_slide_id"] == destination_id

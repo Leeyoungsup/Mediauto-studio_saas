@@ -225,9 +225,12 @@ async def relocate_slide_documents(
     source_folder: str, destination_folder: str, filename: str,
     source_id: str, destination_id: str, destination_file: str,
     moved_paths: dict[str, str],
+    *, expected_document_id: str | None = None,
 ) -> None:
     """Update the slide and its annotation records in one PostgreSQL transaction."""
     slide_query = {"str_rel_path": source_folder, "str_filename": filename}
+    if expected_document_id is not None:
+        slide_query.update(_id=expected_document_id, str_slide_id=source_id)
     destination_query = {"str_rel_path": destination_folder, "str_filename": filename}
     collections = ("slides", "annotation_required_regions", "patch_annotation_status",
                    "patch_cell_annotations", "user_ai_edits")
@@ -243,8 +246,12 @@ async def relocate_slide_documents(
                 raise FileExistsError("Slide data already exists at the destination")
             query = slide_query if collection == "slides" else {"str_slide_id": source_id}
             rows = await session.scalars(store._candidate_statement(query).with_for_update())
+            matched = False
             for row in rows:
                 document = decode_document_value(row.dict_document)
+                if not document_matches(document, query):
+                    continue
+                matched = True
                 document["str_slide_id"] = destination_id
                 if collection == "slides":
                     document.update(str_rel_path=destination_folder, str_full_path=destination_file)
@@ -256,6 +263,8 @@ async def relocate_slide_documents(
                 row.str_natural_key, row.str_secondary_key = _natural_keys(collection, document)
                 row.dict_document = encode_document_value(document)
                 row.dt_updated_at = datetime.now(timezone.utc)
+            if collection == "slides" and expected_document_id is not None and not matched:
+                raise ValueError("The slide record changed during path recovery")
 
 
 def _new_document_from_upsert(dict_filter: dict, dict_update: dict) -> dict:

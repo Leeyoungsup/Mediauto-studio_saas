@@ -1,12 +1,16 @@
+import asyncio
+import hashlib
 import os
 from pathlib import Path
-from unittest.mock import AsyncMock
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.routers import file_operations as files
+from app import slide_store, tile_worker
 
 
 @pytest.fixture
@@ -113,6 +117,59 @@ def test_cross_filesystem_move_preserves_tile_source_signature(project, monkeypa
     assert not slide.exists()
     assert destination.read_bytes() == b"slide"
     assert files.tile_generator.source_marker_matches_file_stat(source, str(destination))
+
+
+@pytest.mark.parametrize("scenario", ["verified", "wrong_file", "registered_destination", "absolute_path_only"])
+def test_worker_recovers_missing_slide_path(project, monkeypatch, scenario):
+    source = project / "old" / "sample.svs"
+    destination = put(project, "sample.svs")
+    old_id = files.slide_cache_key(str(source))
+    new_id = files.slide_cache_key(str(destination))
+    only_absolute = scenario == "absolute_path_only"
+    document = {
+        "_id": "saved-record",
+        "str_rel_path": "project" if only_absolute else "project/old",
+        "str_full_path": str(source),
+        "str_filename": source.name,
+        "str_slide_id": new_id if only_absolute else old_id,
+        "str_sha256": hashlib.sha256(b"different" if scenario == "wrong_file" else b"slide").hexdigest(),
+    }
+    artifact = put(Path(files.settings.CELL_ANNOTATION_DIR), f"{old_id}/annotation.json")
+    slides = SimpleNamespace(
+        find_one=AsyncMock(return_value={"_id": "other"} if scenario == "registered_destination" else None),
+        update_one=AsyncMock(return_value=SimpleNamespace(matched_count=1)),
+    )
+    relocate = AsyncMock()
+    ready = AsyncMock()
+    marker = Mock(return_value=True)
+    monkeypatch.setattr(files, "get_db", lambda: SimpleNamespace(slides=slides))
+    monkeypatch.setattr(files, "relocate_slide_documents", relocate)
+    monkeypatch.setattr(slide_store, "mark_tiles_ready", ready)
+    monkeypatch.setattr(tile_worker, "_retry_after", {})
+    monkeypatch.setattr(files.tile_generator, "tiles_marker_matches_file", marker)
+
+    result = asyncio.run(tile_worker._check_one_slide(document))
+    assert destination.read_bytes() == b"slide" and not source.exists()
+    if scenario in {"verified", "absolute_path_only"}:
+        assert result == "ready"
+        assert document["str_rel_path"] == "project"
+        assert document["str_full_path"] == str(destination)
+        ready.assert_awaited_once_with("project", destination.name, True)
+        marker.assert_called_once_with(destination.name, str(destination))
+    else:
+        assert result == "retry_wait"
+        assert document["str_full_path"] == str(source)
+        ready.assert_not_awaited()
+        marker.assert_not_called()
+    if scenario == "verified":
+        assert not artifact.exists()
+        assert (artifact.parent.parent / new_id / artifact.name).is_file()
+        assert relocate.await_args.args[:6] == ("project/old", "project", source.name, old_id, new_id, str(destination))
+        assert relocate.await_args.kwargs["expected_document_id"] == document["_id"]
+    else:
+        relocate.assert_not_awaited()
+        assert artifact.exists()
+    assert slides.update_one.await_count == int(only_absolute)
 
 
 @pytest.mark.parametrize("role", ["viewer", "labeler"])

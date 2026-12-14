@@ -3,6 +3,7 @@
 import asyncio
 from collections import Counter
 from errno import EXDEV
+from functools import lru_cache
 import json
 import os
 import shutil
@@ -14,7 +15,7 @@ from app import slide_store, tile_generator
 from app.ai_pipelines.task_state import _tasks, _tasks_lock
 from app.auth import get_current_user, require_not_viewer, require_role
 from app.config import settings
-from app.database import is_db_connected
+from app.database import get_db, is_db_connected
 from app.dicom_slide import cleanup_dicom_archive_cache
 from app.models import UserRole
 from app.path_utils import safe_filename, safe_subpath
@@ -84,9 +85,11 @@ def _move_without_overwrite(source: Path, destination: Path) -> None:
         raise
 
 
-def _relocation_paths(source: Path, destination: Path, old_id: str, new_id: str) -> list[tuple[Path, Path]]:
-    paths = [(source, destination)]
-    if source.suffix.lower() == ".mrxs":
+def _relocation_paths(
+    source: Path, destination: Path, old_id: str, new_id: str, *, source_already_moved: bool,
+) -> list[tuple[Path, Path]]:
+    paths = [] if source_already_moved else [(source, destination)]
+    if source.suffix.lower() == ".mrxs" and not source_already_moved:
         companion = source.with_suffix("")
         if not companion.is_dir() or companion.is_symlink():
             raise ValueError("MIRAX companion folder is unavailable")
@@ -106,7 +109,9 @@ def _relocation_paths(source: Path, destination: Path, old_id: str, new_id: str)
     return paths
 
 
-async def _move_slide_to_project(source: Path, project: Path, project_name: str) -> None:
+async def _move_slide_to_project(
+    source: Path, project: Path, project_name: str, *, moved_document_id: str | None = None,
+) -> None:
     destination = project / source.name
     old_id = slide_cache_key(str(source))
     new_id = slide_cache_key(str(destination))
@@ -114,9 +119,13 @@ async def _move_slide_to_project(source: Path, project: Path, project_name: str)
         ai_running = any(task.get("slide_filename") == source.name and task.get("status") in {"queued", "running"}
                          for task in _tasks.values())
     from app.routers.cell_annotation import _export_tasks
-    if ai_running or tile_generator.is_generation_running(source.name, str(source)) or old_id in _export_tasks:
+    paths_in_use = (
+        tile_generator.is_generation_running(path.name, str(path)) or slide_id in _export_tasks
+        for path, slide_id in ((source, old_id), (destination, new_id))
+    )
+    if ai_running or any(paths_in_use):
         raise ValueError("Slide processing is in progress")
-    paths = _relocation_paths(source, destination, old_id, new_id)
+    paths = _relocation_paths(source, destination, old_id, new_id, source_already_moved=moved_document_id is not None)
     if any(old_path.is_symlink() for old_path, _ in paths):
         raise ValueError("Slide data uses a symbolic link")
     if any(target.exists() or target.is_symlink() for _, target in paths):
@@ -132,11 +141,98 @@ async def _move_slide_to_project(source: Path, project: Path, project_name: str)
             source.parent.relative_to(upload_root).as_posix(), project_name, source.name,
             old_id, new_id, str(destination),
             {str(old_path.resolve()): str(new_path) for old_path, new_path in moved},
+            expected_document_id=moved_document_id,
         )
     except BaseException:
         for old_path, new_path in reversed(moved):
             await asyncio.to_thread(_move_without_overwrite, new_path, old_path)
         raise
+
+
+async def _finish_slide_move(
+    source: Path, project: Path, project_name: str, *, moved_document_id: str | None = None,
+) -> None:
+    task = asyncio.create_task(
+        _move_slide_to_project(source, project, project_name, moved_document_id=moved_document_id)
+    )
+    try:
+        await asyncio.shield(task)
+    except asyncio.CancelledError:
+        await task
+        raise
+
+
+def _file_version(path: Path) -> tuple[int, ...]:
+    stat = path.stat()
+    return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
+
+
+@lru_cache(maxsize=128)
+def _matches_moved_slide(path: Path, version: tuple[int, ...], expected_hash: str) -> bool:
+    from app.routers.slides import _hash_file
+
+    return _hash_file(path) == expected_hash and _file_version(path) == version
+
+
+async def recover_slide_source(document: dict) -> dict | None:
+    """Recover a stale path using the registered relative path or the slide's SHA-256."""
+    document_id = document.get("_id")
+    filename = document.get("str_filename")
+    folder = document.get("str_rel_path")
+    stored_path = document.get("str_full_path")
+    if not document_id or not filename or not folder or not stored_path:
+        return None
+    try:
+        await asyncio.to_thread(Path(stored_path).stat)
+        return None
+    except FileNotFoundError:
+        pass
+    except OSError:
+        return None
+
+    upload_root = Path(settings.UPLOAD_DIR).resolve()
+    try:
+        safe_filename(filename)
+        registered_dir = safe_subpath(folder)
+    except HTTPException:
+        return None
+    if registered_dir != upload_root / folder or registered_dir == upload_root:
+        return None
+    source = registered_dir / filename
+    old_id = slide_cache_key(str(source))
+    if source.is_symlink() or document.get("str_slide_id") != old_id:
+        return None
+    slides = get_db().slides
+    if source.is_file():
+        updated = await slides.update_one(
+            {"_id": document_id, "str_slide_id": old_id, "str_full_path": stored_path},
+            {"$set": {"str_full_path": str(source)}},
+        )
+        return dict(document, str_full_path=str(source)) if updated.matched_count else None
+
+    parts = registered_dir.relative_to(upload_root).parts
+    checksum = str(document.get("str_sha256") or "").lower()
+    if len(parts) < 2 or source.suffix.lower() in {".mrxs", ".vms", ".vmu"} or len(checksum) != 64:
+        return None
+    project = upload_root / parts[0]
+    destination = project / filename
+    if destination.is_symlink() or not destination.is_file():
+        return None
+    if await slides.find_one({"str_rel_path": parts[0], "str_filename": filename}, {"_id": 1}):
+        return None
+    try:
+        version = _file_version(destination)
+        if not await asyncio.to_thread(_matches_moved_slide, destination, version, checksum):
+            return None
+        async with _project_slide_move_lock:
+            if source.exists() or _file_version(destination) != version:
+                return None
+            await _finish_slide_move(source, project, parts[0], moved_document_id=document_id)
+    except (OSError, ValueError) as exc:
+        print(f"[file_operations] could not recover slide path ({filename}): {exc}")
+        return None
+    return dict(document, str_rel_path=parts[0], str_full_path=str(destination),
+                str_slide_id=slide_cache_key(str(destination)))
 
 
 def _cleanup_ai_caches_for_prefixes(list_prefixes: list[str]) -> list:
@@ -276,13 +372,8 @@ async def move_project_slides_to_top(
             if folded_name in root_names or name_counts[folded_name] > 1:
                 skipped.append({"path": rel_path, "reason": "Another file or folder has the same name"})
                 continue
-            relocation = asyncio.create_task(_move_slide_to_project(source, project, name))
             try:
-                try:
-                    await asyncio.shield(relocation)
-                except asyncio.CancelledError:
-                    await relocation
-                    raise
+                await _finish_slide_move(source, project, name)
             except (FileExistsError, ValueError) as exc:
                 skipped.append({"path": rel_path, "reason": str(exc)})
             except Exception as exc:

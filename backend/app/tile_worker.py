@@ -163,7 +163,18 @@ async def _check_one_slide(dict_slide: dict) -> str:
         return "running"
 
     if not await _source_is_readable(str_filename, str_full_path):
-        return "retry_wait"
+        from app.routers.file_operations import recover_slide_source
+
+        recovered = await recover_slide_source(dict_slide)
+        if recovered is None:
+            return "retry_wait"
+        print(f"[tile_worker] recovered slide source: {str_full_path} -> {recovered['str_full_path']}")
+        _retry_after.pop(str_full_path, None)
+        dict_slide.update(recovered)
+        str_full_path = recovered["str_full_path"]
+        str_rel_path = recovered["str_rel_path"]
+        if tile_generator.is_generation_running(str_filename, str_full_path):
+            return "running"
 
     loop = asyncio.get_running_loop()
     try:
