@@ -610,6 +610,10 @@ function _renderStilAnalysis(score) {
 }
 
 // ── CPS / TPS Analysis text (PD-L1 text) ──
+function usesCps(tissue) {
+    return tissue === 'Stomach' || /^Breast_Test_[ABC]$/.test(tissue);
+}
+
 function _renderPdScoreAnalysis(countsByClass) {
     const panel = document.getElementById('viz-tumor');
     panel.innerHTML = '';
@@ -617,7 +621,7 @@ function _renderPdScoreAnalysis(countsByClass) {
     const tissue = _activeTissue;
     const scores = [];
 
-    if (tissue === 'Stomach') {
+    if (usesCps(tissue)) {
         // CPS: (pos_tumor + pos_immune) / viable_tumor × 100, cap 100
         const { positiveTumor: posTumor, positiveImmune: posImmune, viableTumor,
             positiveTumorId, positiveImmuneIds } = cpsCounts(countsByClass, { class_names: _activeNames });
@@ -1715,7 +1719,7 @@ function _pdfDrawCover(state) {
     let str_metric_color = PDF_COL.subtext;
 
     if (str_model_type === 'Quanti PD-L1') {
-        if (str_tissue === 'Stomach') {
+        if (usesCps(str_tissue)) {
             const { positiveTumor: int_pos_tumor, positiveImmune: int_pos_immune, viableTumor: int_viable_tumor,
             positiveTumorId, positiveImmuneIds } = cpsCounts(countsByClass, { class_names: state.classNames });
             const float_cps = int_viable_tumor === 0 ? null
@@ -2110,10 +2114,10 @@ function _pdfDrawPdScoreAnalysis(state) {
     const str_tissue = state.tissue || 'Stomach';
     const c = _pdfNewCanvas();
     const ctx = c.getContext('2d');
-    _pdfHeader(ctx, str_tissue === 'Stomach' ? 'PD-L1 Analysis — CPS & TPS' : 'PD-L1 Analysis — TPS');
+    _pdfHeader(ctx, usesCps(str_tissue) ? 'PD-L1 Analysis — CPS & TPS' : 'PD-L1 Analysis — TPS');
 
     const list_scores = [];
-    if (str_tissue === 'Stomach') {
+    if (usesCps(str_tissue)) {
         const { positiveTumor: int_pos_tumor, positiveImmune: int_pos_immune, viableTumor: int_viable_tumor,
             positiveTumorId, positiveImmuneIds } = cpsCounts(countsByClass, { class_names: state.classNames });
         const float_cps = int_viable_tumor === 0 ? 0

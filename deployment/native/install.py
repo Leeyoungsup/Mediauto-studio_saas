@@ -252,6 +252,8 @@ def models(config):
     target = Path(config['paths']['models'])
     for model in manifest:
         path = target/model['filename']
+        if not model.get('required', True) and not path.exists():
+            continue
         if not path.is_file() or sha(path) != model['sha256']:
             if model.get('architecture') == 'pdl1_flat_5class':
                 raise ValueError(
@@ -260,7 +262,7 @@ def models(config):
                     'PDL1_ST_CPS_detection.pt in the selected model folder: '+str(path)
                 )
             raise ValueError('Missing or damaged model in the selected model folder: '+str(path))
-    print('All 11 model files verified in the selected folder.')
+    print('Required and available optional model files verified in the selected folder.')
 
 
 def psql(config, binary, sql, database='postgres'):

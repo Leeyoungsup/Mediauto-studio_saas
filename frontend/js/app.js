@@ -336,7 +336,7 @@ const AI_MODEL_HELP = {
     },
     'pd-tab': {
         title: 'Quanti PD-L1 - PD-L1 Scoring',
-        body: 'Detects PD-L1 IHC result cells and calculates the selected score. Stomach uses CPS = (positive tumor + positive immune) / viable tumor x 100. Lung uses TPS = positive tumor / total tumor x 100. Hidden Other cells are excluded from visualization and score calculations unless reclassified.',
+        body: 'Detects PD-L1 IHC result cells and calculates the selected score. Stomach and Breast use CPS = (positive tumor + positive immune) / viable tumor x 100. Lung uses TPS = positive tumor / total tumor x 100. Hidden Other cells are excluded from visualization and score calculations unless reclassified.',
     },
     'ihc-tab': {
         title: 'Quanti IHC - HER2 / ER / PR / KI-67',
@@ -5516,6 +5516,9 @@ const AUTO_AI_TASK_OPTIONS = [
     { model: 'Quanti HE',      variant: 'Breast',  label: 'Quanti HE · Breast' },
     { model: 'Quanti HE',      variant: 'Other',   label: 'Quanti HE · Other' },
     { model: 'Quanti PD-L1',    variant: 'Stomach', label: 'Quanti PD-L1 · Stomach (CPS)' },
+    { model: 'Quanti PD-L1',    variant: 'Breast_Test_A', label: 'Quanti PD-L1 - Breast (CPS)_Test A' },
+    { model: 'Quanti PD-L1',    variant: 'Breast_Test_B', label: 'Quanti PD-L1 - Breast (CPS)_Test B' },
+    { model: 'Quanti PD-L1',    variant: 'Breast_Test_C', label: 'Quanti PD-L1 - Breast (CPS)_Test C' },
     { model: 'Quanti PD-L1',    variant: 'Lung',    label: 'Quanti PD-L1 · Lung (TPS)' },
     { model: 'Quanti IHC', variant: 'HER2',    label: 'Quanti IHC · HER2' },
     { model: 'Quanti IHC', variant: 'ER_PR',   label: 'Quanti IHC · ER/PR (Allred)' },

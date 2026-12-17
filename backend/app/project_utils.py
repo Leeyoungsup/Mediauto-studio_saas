@@ -44,6 +44,17 @@ ANNOTATION_AI_OPTIONS = [
         "variant": "Stomach",
         "inherit_classes": True,
     },
+    *[
+        {
+            "key": f"quanti_pd_l1_breast_test_{test.lower()}",
+            "label": f"Quanti PD-L1 - Breast (CPS)_Test {test}",
+            "group": "inherited",
+            "base_model": "Quanti PD-L1",
+            "variant": f"Breast_Test_{test}",
+            "inherit_classes": True,
+        }
+        for test in "ABC"
+    ],
     {
         "key": "quanti_pd_l1_lung",
         "label": "Quanti PD-L1 - Lung (TPS)",

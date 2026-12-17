@@ -54,9 +54,24 @@ PD_SCORE_CONFIG = {
 }
 
 
+for _test, _source in (("A", "AI"), ("B", "AI2"), ("C", "Manual")):
+    PD_SCORE_CONFIG[f"Breast_Test_{_test}"] = {
+        "model_file": f"PDL1_BR_CPS_Test_{_test}_V5.pt",
+        "model_arch": "breast_pdl1_v5",
+        "checkpoint_architecture": "BreastDetector",
+        "checkpoint_source": _source,
+        "class_schema": "pdl1_flat_5class",
+        "num_classes": 5,
+        "class_names": PD_SCORE_CONFIG["Stomach"]["class_names"].copy(),
+        "class_colors": PD_SCORE_CONFIG["Stomach"]["class_colors"].copy(),
+        "score_type": "CPS",
+        "exclude_classes": [4],
+    }
+
+
 def compute_pd_score(all_cls, tissue_type: str) -> dict:
     """
-    CPS (Stomach): (positive tumor + positive immune) / viable tumor * 100, capped at 100
+    CPS (Stomach/Breast): (positive tumor + positive immune) / viable tumor * 100, capped at 100
                    - positive tumor = cls 2 (positive Epithelial)
                    - positive immune = cls 3 (merged positive immune)
                    - viable tumor = cls 0 + cls 2 (all epithelial)

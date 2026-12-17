@@ -32,6 +32,7 @@ def build(output):
     (target/'models').mkdir()
     for item in json.loads((target/'model-checksums.json').read_text()):
         source=ROOT/'backend/model'/item['filename']
+        if not item.get('required', True) and not source.exists(): continue
         if source.is_symlink() or digest(source)!=item['sha256']:raise ValueError('Source model checksum mismatch')
         shutil.copy2(source,target/'models'/item['filename'])
     files=sorted(p for p in target.rglob('*') if p.is_file())

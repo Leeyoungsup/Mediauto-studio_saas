@@ -978,10 +978,11 @@ def _validate_assistance_payload(info, compacted):
         preserve_previous_resolution_cache(path)
         return {}, False
     config = compacted.get("annotation_ai") if isinstance(compacted.get("annotation_ai"), dict) else {}
-    if config.get("base_model") == "Quanti PD-L1" and config.get("variant") == "Stomach":
+    if config.get("base_model") == "Quanti PD-L1":
         from app.ai_pipelines.marker_pipeline import marker_model_runtime_metadata
         from app.ai_pipelines.scoring import PD_SCORE_CONFIG
-        if compacted.get("source_model_runtime") != marker_model_runtime_metadata(PD_SCORE_CONFIG["Stomach"]):
+        marker = PD_SCORE_CONFIG.get(config.get("variant"), {})
+        if marker.get("class_schema") and compacted.get("source_model_runtime") != marker_model_runtime_metadata(marker):
             preserve_previous_resolution_cache(path)
             return {}, False
     expected_confidence_threshold = _expected_assistance_confidence_threshold(config)

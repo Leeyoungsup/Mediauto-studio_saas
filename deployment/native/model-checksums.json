@@ -18,6 +18,33 @@
     "num_classes": 5
   },
   {
+    "filename": "PDL1_BR_CPS_Test_A_V5.pt",
+    "sha256": "6f2b6cac49e41a162d4bfead9f69089b0610e081a616e801be673e91823bce56",
+    "architecture": "BreastDetector",
+    "version": "V5",
+    "source": "AI",
+    "num_classes": 5,
+    "required": false
+  },
+  {
+    "filename": "PDL1_BR_CPS_Test_B_V5.pt",
+    "sha256": "07f9934ca1862c5ca0a08de29211b7c558da1e491bda1b55b22031ac34c14ef2",
+    "architecture": "BreastDetector",
+    "version": "V5",
+    "source": "AI2",
+    "num_classes": 5,
+    "required": false
+  },
+  {
+    "filename": "PDL1_BR_CPS_Test_C_V5.pt",
+    "sha256": "5043e65b612966a837b15ab0ef8d10cfd757e77d93cfdc726245d591bd673abb",
+    "architecture": "BreastDetector",
+    "version": "V5",
+    "source": "Manual",
+    "num_classes": 5,
+    "required": false
+  },
+  {
     "filename": "PDL1_TPS_detection.pt",
     "sha256": "b0af7334329361b7bfba743c2049718d7feb5dee546cb34f57d9152b456c3835"
   },

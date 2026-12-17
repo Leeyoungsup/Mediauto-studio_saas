@@ -160,7 +160,7 @@ def run_marker_detection_pipeline(
     YOLOv11m text marker detection text text.
     Quanti PD-L1 / Quanti IHC text text.
     text text text — text(SaMD) text text text text text.
-      - Quanti PD-L1 (Stomach/Lung): 0.1
+      - Quanti PD-L1 (Stomach/Breast/Lung): 0.1
       - Quanti IHC (HER2/ER_PR): 0.5
     text wrapper text text text.
     """
@@ -286,11 +286,21 @@ def run_marker_detection_pipeline(
                     f"got num_classes={int_num_classes}, num_grades={int_num_grades}"
                 )
             model = yolo_nn.yolo_v11_m_hierarchical(num_grades=int_num_grades).to(device)
+        elif str_model_arch == "breast_pdl1_v5":
+            from ai.breast_pdl1 import BreastDetectorV5
+            model = BreastDetectorV5().to(device)
         elif str_model_arch == "yolo_v11_m":
             model = yolo_nn.yolo_v11_m(int_num_classes).to(device)
         else:
             raise ValueError(f"Unsupported marker model architecture: {str_model_arch}")
-        checkpoint = torch.load(str(model_path), map_location=device, weights_only=False)
+        is_breast_v5 = str_model_arch == "breast_pdl1_v5"
+        checkpoint = torch.load(str(model_path), map_location=device, weights_only=is_breast_v5)
+        if is_breast_v5:
+            expected = {"version": "V5", "source": dict_config["checkpoint_source"],
+                        "task": "PDL1_Breast_CPS", "image_size": QUANTI_INPUT_SIZE}
+            for key, value in expected.items():
+                if checkpoint.get(key) != value:
+                    raise ValueError(f"{model_path.name}: expected {key}={value}")
 
         # PDL1 text DFL text 4 (text 16 text). head text text shape text.
         str_expected_arch = dict_config.get("checkpoint_architecture")
@@ -691,7 +701,7 @@ def run_pd_score(task_id, slide_id, roi_polygons, tissue_type):
         extra_fields={"tissue_type": tissue_type},
         log_label="Quanti PD-L1",
         str_variant=tissue_type,
-        float_score_conf_threshold=0.1,  # PD-L1 Stomach/Lung text (SaMD text)
+        float_score_conf_threshold=0.1,  # PD-L1 Stomach/Breast/Lung text (SaMD text)
     )
 
 

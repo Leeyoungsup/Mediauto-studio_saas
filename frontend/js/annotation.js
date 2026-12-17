@@ -531,7 +531,7 @@ const AI_MODEL_HELP = {
     },
     'pd-tab': {
         title: 'Quanti PD-L1 - PD-L1 Scoring',
-        body: 'Detects PD-L1 IHC result cells and calculates the selected score. Stomach uses CPS = (positive tumor + positive immune) / viable tumor x 100. Lung uses TPS = positive tumor / total tumor x 100. Hidden Other cells are excluded from visualization and score calculations unless reclassified.',
+        body: 'Detects PD-L1 IHC result cells and calculates the selected score. Stomach and Breast use CPS = (positive tumor + positive immune) / viable tumor x 100. Lung uses TPS = positive tumor / total tumor x 100. Hidden Other cells are excluded from visualization and score calculations unless reclassified.',
     },
     'ihc-tab': {
         title: 'Quanti IHC - HER2 / ER / PR / KI-67',
@@ -2209,6 +2209,9 @@ const CELL_ANNOTATION_AI_OPTIONS = [
     { key: 'quanti_he_stomach', label: 'Quanti HE-stomach', group: 'Inherited AI', inheritClasses: true, preset: 'quanti_he' },
     { key: 'quanti_he_other', label: 'Quanti HE-other', group: 'Inherited AI', inheritClasses: true, preset: 'quanti_he' },
     { key: 'quanti_pd_l1_stomach', label: 'Quanti PD-L1 - Stomach (CPS)', group: 'Inherited AI', inheritClasses: true, preset: 'pd_l1_stomach' },
+    { key: 'quanti_pd_l1_breast_test_a', label: 'Quanti PD-L1 - Breast (CPS)_Test A', group: 'Inherited AI', inheritClasses: true, preset: 'pd_l1_stomach' },
+    { key: 'quanti_pd_l1_breast_test_b', label: 'Quanti PD-L1 - Breast (CPS)_Test B', group: 'Inherited AI', inheritClasses: true, preset: 'pd_l1_stomach' },
+    { key: 'quanti_pd_l1_breast_test_c', label: 'Quanti PD-L1 - Breast (CPS)_Test C', group: 'Inherited AI', inheritClasses: true, preset: 'pd_l1_stomach' },
     { key: 'quanti_pd_l1_lung', label: 'Quanti PD-L1 - Lung (TPS)', group: 'Inherited AI', inheritClasses: true, preset: 'pd_l1_lung' },
     { key: 'quanti_ihc_her2', label: 'Quanti IHC - HER2', group: 'Inherited AI', inheritClasses: true, preset: 'ihc_her2' },
     { key: 'quanti_ihc_er_pr', label: 'Quanti IHC - ER/PR (Allred)', group: 'Inherited AI', inheritClasses: true, preset: 'ihc_er_pr' },
@@ -7178,6 +7181,9 @@ const AUTO_AI_TASK_OPTIONS = [
     { model: 'Quanti HE',      variant: 'Breast',  label: 'Quanti HE · Breast' },
     { model: 'Quanti HE',      variant: 'Other',   label: 'Quanti HE · Other' },
     { model: 'Quanti PD-L1',    variant: 'Stomach', label: 'Quanti PD-L1 · Stomach (CPS)' },
+    { model: 'Quanti PD-L1',    variant: 'Breast_Test_A', label: 'Quanti PD-L1 - Breast (CPS)_Test A' },
+    { model: 'Quanti PD-L1',    variant: 'Breast_Test_B', label: 'Quanti PD-L1 - Breast (CPS)_Test B' },
+    { model: 'Quanti PD-L1',    variant: 'Breast_Test_C', label: 'Quanti PD-L1 - Breast (CPS)_Test C' },
     { model: 'Quanti PD-L1',    variant: 'Lung',    label: 'Quanti PD-L1 · Lung (TPS)' },
     { model: 'Quanti IHC', variant: 'HER2',    label: 'Quanti IHC · HER2' },
     { model: 'Quanti IHC', variant: 'ER_PR',   label: 'Quanti IHC · ER/PR (Allred)' },

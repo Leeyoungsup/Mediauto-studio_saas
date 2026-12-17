@@ -156,6 +156,16 @@ PyQt5 기반 데스크톱 앱(MeDICus Studio)의 코어 로직을 FastAPI 백엔
 
 모델 파일이 담긴 디렉터리, ZIP, TAR 또는 TAR.GZ 경로를 `MEDIAUTO_MODEL_SOURCE`로 지정할 수 있다. 번들 내부의 파일명은 [model_manifest.json](backend/model_manifest.json)과 일치해야 한다.
 
+Quanti PD-L1 - Breast (CPS) 테스트는 V5 전용이다. 사용할 모델 파일을 기존 모델 폴더(`MODEL_DIR`, 기본값 `backend/model`)에 추가한다. 기존 모델만 사용하는 설치에서는 생략할 수 있다.
+
+| 선택 항목 | 가중치 출처 | 파일명 |
+| --- | --- | --- |
+| Breast (CPS)_Test A | AI | `PDL1_BR_CPS_Test_A_V5.pt` |
+| Breast (CPS)_Test B | AI2 | `PDL1_BR_CPS_Test_B_V5.pt` |
+| Breast (CPS)_Test C | Manual | `PDL1_BR_CPS_Test_C_V5.pt` |
+
+모델 로딩 시 V5 버전과 출처, 클래스 순서를 검사한다. 세 항목은 Quanti PD-L1의 패치 처리, NMS, 중복 제거, CPS 계산을 공유하며 결과 캐시는 각각 저장한다.
+
 Linux:
 
 ```bash
