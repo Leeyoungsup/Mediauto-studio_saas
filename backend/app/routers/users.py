@@ -345,16 +345,10 @@ async def update_my_preferences(
     """text text UI preferencetext text."""
     obj_user_store = get_user_store()
     str_user_id = dict_current_user["_id"]
-    dict_current = dict_current_user.get("dict_preferences", {}) or {}
-    dict_next = {**dict_current, **(body.dict_preferences or {})}
-
-    await obj_user_store.update_by_id(
-        str_user_id,
-        {
-            "dict_preferences": dict_next,
-            "dt_updated_at": datetime.now(timezone.utc),
-        },
-    )
+    preferences = await obj_user_store.merge_preferences(str_user_id, body.dict_preferences)
+    if preferences is None:
+        raise HTTPException(404, "User not found")
+    dict_current, dict_next = preferences
     invalidate_user_cache(str_user_id)
 
     await log_audit_event(

@@ -705,6 +705,7 @@ function fmtActionPill(action) {
         'folder.delete': ['Folder deleted', 'error'],
         'folder.ai_config_update': ['Auto analysis settings', 'info'],
         'folder.ai_config_delete': ['Auto analysis settings deleted', 'error'],
+        'admin.pdl1_cps_colors_update': ['PD-L1 CPS colors updated', 'info'],
         'file.delete': ['File deleted', 'error'],
         'file.move': ['File moved', 'accent'],
         'slide.upload': ['Slide uploaded', 'success'],
@@ -818,6 +819,17 @@ function setSettingsInputsDisabled(disabled) {
     document.getElementById('setting-tile-worker').disabled = disabled;
 }
 
+const pdl1ColorsForm = document.getElementById('pdl1-colors-form');
+const pdl1ColorFields = pdl1ColorsForm.querySelector('fieldset');
+
+function renderPdl1Colors(colors) {
+    if (!colors) return;
+    for (const input of pdl1ColorFields.querySelectorAll('input')) {
+        input.value = colors[input.name];
+    }
+    pdl1ColorFields.disabled = false;
+}
+
 function renderSettings(data) {
     document.getElementById('setting-ai-worker').checked = !!data.bool_ai_worker_enabled;
     document.getElementById('setting-tile-worker').checked = !!data.bool_tile_worker_enabled;
@@ -848,13 +860,14 @@ function renderSettings(data) {
 }
 
 async function loadSettings() {
-    if (boolLoadingSettings) return;
+    if (boolLoadingSettings || pdl1ColorsForm.hasAttribute('aria-busy')) return;
     boolLoadingSettings = true;
     setSettingsInputsDisabled(true);
     try {
         const data = await apiGet('/admin/settings');
         if (!data) return;
         renderSettings(data);
+        renderPdl1Colors(data.pdl1_cps_colors);
     } catch (err) {
         showAlert(err.message, 'error');
     } finally {
@@ -885,6 +898,25 @@ async function saveWorkerSettings() {
         setSettingsInputsDisabled(false);
     }
 }
+
+pdl1ColorsForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (boolLoadingSettings || pdl1ColorFields.disabled) return;
+    const colors = Object.fromEntries(new FormData(pdl1ColorsForm));
+    pdl1ColorsForm.setAttribute('aria-busy', 'true');
+    pdl1ColorFields.disabled = true;
+    try {
+        const data = await apiJson('/admin/settings/pdl1-cps-colors', 'PUT', { colors });
+        if (!data) return;
+        renderPdl1Colors(data.pdl1_cps_colors);
+        showAlert('PD-L1 CPS colors saved.', 'success');
+    } catch (err) {
+        showAlert(err.message, 'error');
+    } finally {
+        pdl1ColorsForm.removeAttribute('aria-busy');
+        pdl1ColorFields.disabled = false;
+    }
+});
 
 document.getElementById('btn-refresh-settings')?.addEventListener('click', loadSettings);
 document.getElementById('setting-ai-worker')?.addEventListener('change', saveWorkerSettings);

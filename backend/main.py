@@ -97,7 +97,7 @@ from app.routers import slides, slide_media, annotation_storage, cell_annotation
 from app import auto_ai
 from app import slide_store
 from app import tile_worker
-from app.runtime_settings import load_worker_settings
+from app.runtime_settings import load_pdl1_cps_colors, load_worker_settings
 from app.version import APP_VERSION, get_version_history, get_version_info
 
 
@@ -161,6 +161,7 @@ async def lifespan(app: FastAPI):
     print(f"[MeDIAuto SaaS] Server ready")
 
     dict_worker_settings = await load_worker_settings()
+    await load_pdl1_cps_colors()
     if dict_worker_settings.get("bool_tile_worker_enabled", True):
         await tile_worker.start_tile_worker()
     else:

@@ -14,7 +14,7 @@
         })();
     </script>
     <link rel="stylesheet" href="css/shared-header.css?v=20260901-01">
-    <link rel="stylesheet" href="css/style.css?v=20261202-default-ai">
+    <link rel="stylesheet" href="css/style.css?v=20261217-breast-cps-group">
 </head>
 <body>
     <!-- ═══ text ═══ -->
@@ -343,7 +343,7 @@
                 <header class="multi-view-header">
                     <div>
                         <strong id="multi-view-title">Multi View</strong>
-                        <span>Click to activate · Double-click to enlarge · Annotation, AI and Info apply to the active slide</span>
+                        <span id="multi-view-description">Click to activate · Double-click to enlarge · Annotation, AI and Info apply to the active slide</span>
                     </div>
                     <div class="multi-view-actions">
                         <button id="focus-multi-view" class="small-btn primary" type="button" aria-pressed="false" disabled>Enlarge Active</button>
@@ -471,9 +471,15 @@
                     <div class="sub-group">
                         <div class="sub-header">Tissue Type</div>
                         <label class="radio-item"><input type="radio" name="pd-tissue-type" value="Stomach" checked> Stomach (CPS)</label>
-                        <label class="radio-item"><input type="radio" name="pd-tissue-type" value="Breast_Test_A"> Breast (CPS)_Test A</label>
-                        <label class="radio-item"><input type="radio" name="pd-tissue-type" value="Breast_Test_B"> Breast (CPS)_Test B</label>
-                        <label class="radio-item"><input type="radio" name="pd-tissue-type" value="Breast_Test_C"> Breast (CPS)_Test C</label>
+                        <div id="pd-l1-breast-models" class="pd-l1-breast-models" role="group" aria-labelledby="pd-l1-breast-label" hidden>
+                            <div class="pd-l1-breast-header">
+                                <span id="pd-l1-breast-label">Breast (CPS)</span>
+                                <button id="btn-pd-l1-compare" class="small-btn" type="button" aria-label="Compare Breast CPS models in Multi View" hidden disabled>Multi View</button>
+                            </div>
+                            <label class="radio-item"><input type="radio" name="pd-tissue-type" value="Breast_Test_A"> Test A</label>
+                            <label class="radio-item"><input type="radio" name="pd-tissue-type" value="Breast_Test_B"> Test B</label>
+                            <label class="radio-item"><input type="radio" name="pd-tissue-type" value="Breast_Test_C"> Test C</label>
+                        </div>
                         <label class="radio-item"><input type="radio" name="pd-tissue-type" value="Lung"> Lung (TPS)</label>
                     </div>
                     <button id="btn-pd-score" class="action-btn primary" disabled>PD-L1 Detection</button>
@@ -741,6 +747,6 @@
     </div>
 
     <script src="js/shared-header.js?v=20260901-01"></script>
-    <script type="module" src="js/app.js?v=20261204-folder-icon"></script>
+    <script type="module" src="js/app.js?v=20261217-breast-cps-group"></script>
 </body>
 </html>

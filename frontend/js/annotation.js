@@ -1,16 +1,22 @@
-import { cpsCounts } from './pd-score.js?v=20261014-flat5-labels';
+import { applyPdScoreColors, cpsCounts, PD_L1_CPS_COLORS } from './pd-score.js?v=20261217-confidence-preferences';
 import { setQuantiFormula, setQuantiCountFormula } from './quanti-formula.js?v=20261014-flat5-labels';
 import { bindFixedAreaTools } from './annotation-area.js?v=20260914-area-toggle-01';
+import { createDetectionConfidencePreferences } from './detection-confidence.js?v=20261217-confidence-preferences';
 /**
  * MeDIAuto Studio SaaS annotation entry point.
  */
 
-import { api } from './api.js?v=20261203-patch-exports';
+import { api } from './api.js?v=20261217-confidence-preferences';
 import { TissueAnnotationViewer } from './tissue-annotation-viewer.js?v=20260914-02';
 import { CellAnnotationViewer } from './cell-annotation-viewer.js?v=20260914-02';
 import { CellPatchWorkflow } from './cell-patch-workflow.js?v=20261014-patch-load-2';
 import { showVisualization } from './visualization.js?v=20261014-flat5-labels';
 import { $, createFolderIcon, esc as _esc, normalizeUserRole as _normalizeUserRole, roleLabel as _roleLabel } from './common-utils.js?v=20261204-folder-icon';
+
+const confidencePreferences = createDetectionConfidencePreferences(
+    preferences => api.saveUserPreferences(preferences, { keepalive: true }),
+    error => setStatus(`Confidence settings could not be saved: ${error.message}`),
+);
 
 if (!localStorage.getItem('access_token')) {
     window.location.replace('/login');
@@ -2242,11 +2248,11 @@ const CELL_ANNOTATION_CLASS_PRESETS = {
         { id: '7', name: 'Benign Epithelial', color: [0, 255, 0] },
     ],
     pd_l1_stomach: [
-        { id: '0', name: 'Negative Tumor(Epithelial)', color: [31, 119, 180] },
-        { id: '1', name: 'Negative Immune', color: [44, 160, 44] },
-        { id: '2', name: 'Positive Tumor(Epithelial)', color: [214, 39, 40] },
-        { id: '3', name: 'Positive Immune', color: [255, 127, 14] },
-        { id: '4', name: 'Other', color: [127, 127, 127] },
+        { id: '0', name: 'Negative Tumor(Epithelial)' },
+        { id: '1', name: 'Negative Immune' },
+        { id: '2', name: 'Positive Tumor(Epithelial)' },
+        { id: '3', name: 'Positive Immune' },
+        { id: '4', name: 'Other' },
     ],
     pd_l1_lung: [
         { id: '0', name: 'PD-L1 Negative Tumor', color: [52, 152, 219] },
@@ -2276,10 +2282,13 @@ const CELL_ANNOTATION_CLASS_PRESETS = {
     ],
 };
 
-function _cellAnnotationPresetClasses(key) {
+function _cellAnnotationPresetClasses(key, palette = PD_L1_CPS_COLORS) {
     const opt = CELL_ANNOTATION_AI_OPTIONS.find(item => item.key === key);
     if (!opt) return [];
     const preset = CELL_ANNOTATION_CLASS_PRESETS[opt.preset] || CELL_ANNOTATION_CLASS_PRESETS.other;
+    if (opt.preset === 'pd_l1_stomach') {
+        return preset.map(cls => ({ ...cls, color: hexToRgb(palette[cls.id]) }));
+    }
     return preset.map(cls => ({ ...cls, color: [...cls.color] }));
 }
 
@@ -2350,6 +2359,7 @@ async function _openProjectClassManager(project) {
         ? _projectClassLockIdsForCellAi(annotationAiEnabled, annotationAiKey)
         : new Set();
     let draggingProjectClassId = null;
+    let pdl1Colors = PD_L1_CPS_COLORS;
 
     const modal = document.createElement('div');
     modal.className = 'project-class-modal';
@@ -2481,7 +2491,7 @@ async function _openProjectClassManager(project) {
         if (aiSelectEl) aiSelectEl.disabled = !enabled;
         lockedCellClassIds = _projectClassLockIdsForCellAi(enabled, key);
         if (!enabled || !key) return;
-        const presetClasses = _cellAnnotationPresetClasses(key);
+        const presetClasses = _cellAnnotationPresetClasses(key, pdl1Colors);
         if (!presetClasses.length) return;
         localClasses = _mergeProjectClassList(localClasses, presetClasses);
         const opt = CELL_ANNOTATION_AI_OPTIONS.find(item => item.key === key);
@@ -2547,6 +2557,7 @@ async function _openProjectClassManager(project) {
         const res = isCellClassMode
             ? await api.loadCellAnnotationClasses(path)
             : await api.loadAnnotationClasses(path);
+        pdl1Colors = res.pdl1_cps_colors || PD_L1_CPS_COLORS;
         localClasses = _normalizeProjectClassList(res.classes);
         statusEl.textContent = `${localClasses.length} classes`;
         render();
@@ -5139,6 +5150,7 @@ function onDetectionComplete(result, roiPolygons = null, tissueType = null) {
     viewer.classColorOverride = null;
 
     viewer.setDetectionResults(result.cells, roiPolygons);
+    confidencePreferences.apply(viewer, _lastDetectionModel, tissueType, result);
     viewer.setHiddenDetectionResults?.(result.excluded_cells || [], roiPolygons);
 
     const displayCount = viewer.detectionCells.length;
@@ -5397,6 +5409,8 @@ function buildResultList(result) {
 
     const classCbs = {};
     const perClassCountEls = {};
+    const confidenceSliders = confidencePreferences.sliders(viewer, _lastDetectionModel, _lastDetectionTissue, result, _updateResultCounts);
+    if (viewer.detectionCells.length) $resultList.appendChild(confidenceSliders.all);
 
     const totalItem = document.createElement('div');
     totalItem.className = 'result-item';
@@ -5434,7 +5448,7 @@ function buildResultList(result) {
     for (const [idStr, name] of Object.entries(result.class_names)) {
         const id = parseInt(idStr);
         const count = counts[id] || 0;
-        if (count === 0) continue;
+        if (count === 0 && !Object.hasOwn(viewer.classVisibility, id)) continue;
 
         const color = (_lastDetectionResult.class_colors && _lastDetectionResult.class_colors[idStr])
                       || CLASS_COLORS[id] || '#fff';
@@ -5475,7 +5489,7 @@ function buildResultList(result) {
         });
 
         item.append(cb, dot, nameSpan, countSpan);
-        $resultList.appendChild(item);
+        $resultList.append(item, confidenceSliders.forClass(id, name));
     }
 
     _resultCountRefs = { total: totalCount, perClass: perClassCountEls };
@@ -5554,8 +5568,7 @@ $btnSaveResults?.addEventListener('click', async () => {
             _lastDetectionResult.total_cells = viewer.detectionCells.length;
             _lastDetectionResult.excluded_cells = viewer.hiddenDetectionCells || [];
         }
-        // Confidence thresholds use fixed SaMD reproducibility values.
-        delete _lastDetectionResult.class_confidence;
+        _lastDetectionResult.class_confidence = { ...viewer.classConfidence };
         delete _lastDetectionResult.default_confidence;
         const r = await api.saveDetectionResult(
             currentSlideId, tissue, _lastDetectionResult, aiMode,
@@ -5660,7 +5673,7 @@ async function _openLoadUserEditDialog() {
             try {
                 setStatus(`Loading ${displayName}'s analysis...`);
                 const r = await api.loadUserAiEdit(currentSlideId, aiMode, u.str_user_id, variant);
-                _applyLoadedResult(aiMode, variant, r.result);
+                _applyLoadedResult(aiMode, variant, applyPdScoreColors(r.result, r.pdl1_cps_colors));
                 setStatus(`Loaded: ${displayName} (${r.result?.cells?.length ?? 0} cells)`);
             } catch (err) {
                 setStatus(`Load failed: ${err.message}`);
@@ -7611,6 +7624,7 @@ function onPdScoreComplete(result, roiPolygons = null, tissueType = null) {
     viewer.classColorOverride = Object.keys(colorMap).length > 0 ? colorMap : null;
 
     viewer.setDetectionResults(result.cells, roiPolygons);
+    confidencePreferences.apply(viewer, _lastDetectionModel, tissueType, result);
     viewer.setHiddenDetectionResults?.(result.excluded_cells || [], roiPolygons);
 
     const displayCount = viewer.detectionCells.length;
@@ -7742,6 +7756,7 @@ function onPreciseIhcComplete(result, roiPolygons = null, marker = 'HER2') {
     viewer.classColorOverride = Object.keys(colorMap).length > 0 ? colorMap : null;
 
     viewer.setDetectionResults(result.cells, roiPolygons);
+    confidencePreferences.apply(viewer, _lastDetectionModel, marker, result);
     viewer.setHiddenDetectionResults?.(result.excluded_cells || [], roiPolygons);
 
     const displayCount = viewer.detectionCells.length;
@@ -7877,6 +7892,7 @@ $btnVsSplit?.addEventListener('click', () => {
         });
         window.__currentUserRole = normalizedRole;
         window.__currentUserId = String(dict_me._id || '');
+        confidencePreferences.load(dict_me.dict_preferences);
         window.__currentUserLoginId = String(dict_me.str_login_id || '');
         window.__currentUserName = String(dict_me.str_name || '');
         _loadAnnotationDisplayStyleFromPreferences(dict_me.dict_preferences || {});

@@ -22,6 +22,7 @@ from app.activity_audit import audit_activity
 from app.auth import get_current_user
 from app.config import settings
 from app.models import UserRole
+from app.runtime_settings import get_pdl1_cps_colors
 from app.slide_identity import slide_cache_key
 from app.slide_manager import slide_manager
 
@@ -224,13 +225,16 @@ async def load_user_edit(
     if not str_file_path:
         raise HTTPException(404, "Saved AI result file not found")
 
+    metadata = {
+        "ai_mode": ai_mode,
+        "variant": variant or "",
+        "user_id": user_id,
+        "user_name": dict_doc.get("str_user_name", ""),
+    }
+    if ai_mode == "Quanti PD-L1":
+        metadata["pdl1_cps_colors"] = get_pdl1_cps_colors()
     try:
-        return await json_file_envelope(str_file_path, {
-            "ai_mode": ai_mode,
-            "variant": variant or "",
-            "user_id": user_id,
-            "user_name": dict_doc.get("str_user_name", ""),
-        })
+        return await json_file_envelope(str_file_path, metadata)
     except FileNotFoundError:
         raise HTTPException(404, "Saved AI result file not found")
     except OSError:

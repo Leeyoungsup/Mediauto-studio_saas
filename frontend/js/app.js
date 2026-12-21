@@ -1,16 +1,23 @@
-import { cpsCounts } from './pd-score.js?v=20261014-flat5-labels';
+import { applyPdScoreColors, cpsCounts } from './pd-score.js?v=20261217-confidence-preferences';
 import { setQuantiFormula, setQuantiCountFormula } from './quanti-formula.js?v=20261014-flat5-labels';
 import { MultiViewFocus } from './multi-view-focus.js?v=20260914-focus-dblclick-02';
 import { bindFixedAreaTools } from './annotation-area.js?v=20260914-area-toggle-01';
+import { createDetectionConfidencePreferences } from './detection-confidence.js?v=20261217-confidence-preferences';
+import { runPdL1Comparison } from './pd-l1-comparison.js';
 /**
  * Main AI viewer module for MeDIAuto Studio.
  * Handles project selection, slide browsing, annotation tools, and AI analysis workflows.
  */
 
-import { api } from './api.js?v=20260914-01';
+import { api } from './api.js?v=20261217-confidence-preferences';
 import { AiViewer } from './ai-viewer.js?v=20260914-02';
 import { showVisualization } from './visualization.js?v=20261014-flat5-labels';
 import { $, createFolderIcon, esc as _esc, normalizeUserRole as _normalizeUserRole, roleLabel as _roleLabel } from './common-utils.js?v=20261204-folder-icon';
+
+const confidencePreferences = createDetectionConfidencePreferences(
+    preferences => api.saveUserPreferences(preferences, { keepalive: true }),
+    error => setStatus(`Confidence settings could not be saved: ${error.message}`),
+);
 
 if (!localStorage.getItem('access_token')) {
     window.location.replace('/login');
@@ -48,6 +55,7 @@ const $btnChoiceMultiView = $('#choice-multi-view');
 const $multiViewContainer = $('#multi-view-container');
 const $multiViewGrid = $('#multi-view-grid');
 const $multiViewTitle = $('#multi-view-title');
+const $multiViewDescription = $('#multi-view-description');
 const $slideNameSearch = $('#slide-name-search');
 const $showSlideLabels = $('#show-slide-labels');
 const SLIDE_LABEL_VISIBILITY_KEY = 'showSlideLabels';
@@ -76,6 +84,7 @@ let _multiViewPanes = [];
 let _multiViewOpenSeq = 0;
 let _activeMultiViewPane = null;
 let _multiViewOriginalContext = null;
+let _pdL1ComparisonRun = null;
 const _multiViewFocus = new MultiViewFocus({
     container: $multiViewContainer,
     grid: $multiViewGrid,
@@ -148,6 +157,13 @@ const $btnRuler = $('#btn-ruler');
 // VS IHC
 const $btnVsMembrane = $('#btn-vs-membrane');
 const $btnPdScore = $('#btn-pd-score');
+const $pdL1BreastModels = $('#pd-l1-breast-models');
+const $btnPdL1Compare = $('#btn-pd-l1-compare');
+const PD_L1_BREAST_MODELS = new Map([
+    ['Breast_Test_A', 'Test A'],
+    ['Breast_Test_B', 'Test B'],
+    ['Breast_Test_C', 'Test C'],
+]);
 const $pdScoreResult = $('#pd-score-result');
 const $pdScoreLabel = $('#pd-score-label');
 const $pdScoreValue = $('#pd-score-value');
@@ -661,6 +677,11 @@ function _renderProjectDefaultAi() {
         button.hidden = !models.get('Quanti IHC')?.has(marker);
         if (!button.hidden) visibleTabs.add('ihc-tab');
     }
+    const pdModels = models.get('Quanti PD-L1');
+    const availableBreastModels = [...PD_L1_BREAST_MODELS.keys()].filter(model => pdModels?.has(model));
+    $pdL1BreastModels.hidden = availableBreastModels.length === 0;
+    $btnPdL1Compare.hidden = availableBreastModels.length < 2;
+    $btnPdL1Compare.disabled = !currentSlideId || _isViewerRole();
 
     _setProjectVsResolutions(resolutions);
     if (_vsMppChoices.length) visibleTabs.add('vs-tab');
@@ -700,7 +721,7 @@ function _applyViewerRoleRestrictions() {
 
     // Disable AI action buttons for viewer role.
     const list_ai_btn_ids = [
-        'btn-detect', 'btn-pd-score', 'btn-ihc-her2', 'btn-ihc-erpr',
+        'btn-detect', 'btn-pd-score', 'btn-pd-l1-compare', 'btn-ihc-her2', 'btn-ihc-erpr',
         'btn-ihc-ki67', 'btn-vs-membrane', 'btn-vs-toggle', 'btn-vs-split',
         'btn-visualize', 'btn-heatmap-toggle', 'btn-stil-heatmap-toggle',
         'btn-clear-results', 'btn-save-results', 'btn-load-results',
@@ -2828,6 +2849,7 @@ function _renderActiveViewerPanels() {
     }
 
     if (hasResult) {
+        confidencePreferences.apply(viewer, _lastDetectionModel, _lastDetectionTissue, _lastDetectionResult);
         buildResultList(_lastDetectionResult);
         _updateResultCounts();
     }
@@ -2911,12 +2933,32 @@ function _activateMultiViewPane(pane, announce = true) {
     _updateScannerBadge(pane.slideInfo);
     _updateNdpColorToggleVisibility(pane.slideInfo);
     _enableActiveSlideControls();
+    if (pane.slide.comparisonVariant) {
+        const radio = [...document.querySelectorAll('input[name="pd-tissue-type"]')]
+            .find(input => input.value === pane.slide.comparisonVariant);
+        if (radio && !radio.closest('label').hidden) radio.checked = true;
+    }
     _renderActiveViewerPanels();
     if (typeof viewer.onZoomChange === 'function') {
         viewer.onZoomChange(viewer.zoom, viewer.getMagnification(), viewer.getEffectiveMpp());
     }
     _multiViewFocus.refresh();
-    if (announce) setStatus(`Active slide: ${currentSlideInfo.filename}`);
+    if (announce) setStatus(pane.slide.comparisonVariant
+        ? `Active model: ${PD_L1_BREAST_MODELS.get(pane.slide.comparisonVariant)}`
+        : `Active slide: ${currentSlideInfo.filename}`);
+}
+
+function _syncPdL1ComparisonViewport(source) {
+    if (source !== _activeMultiViewPane || !source.slide?.comparisonVariant) return;
+    for (const pane of _multiViewPanes) {
+        if (pane === source || !pane.slideInfo || !pane.slide?.comparisonVariant) continue;
+        pane.viewer.zoom = source.viewer.zoom;
+        pane.viewer.viewCenterX = source.viewer.viewCenterX;
+        pane.viewer.viewCenterY = source.viewer.viewCenterY;
+        pane.viewer._clampView();
+        pane.viewer._abortTileLoadsForViewportChange();
+        pane.viewer.requestRender();
+    }
 }
 
 function _currentAiTarget() {
@@ -3014,6 +3056,8 @@ function _ensureMultiViewPanes() {
             element, canvas, overlay, label, error, focusButton, viewer: paneViewer,
             slide: null, slideInfo: null, analysis: _emptyAnalysisContext(),
         };
+        paneViewer.onViewChange = () => _syncPdL1ComparisonViewport(pane);
+        canvas.addEventListener('touchmove', () => _syncPdL1ComparisonViewport(pane), { passive: true });
         _bindMultiViewViewerCallbacks(paneViewer);
         element.addEventListener('pointerdown', () => _activateMultiViewPane(pane), true);
         element.addEventListener('focus', () => _activateMultiViewPane(pane));
@@ -3058,6 +3102,7 @@ function _resetMultiViewPane(pane) {
 }
 
 function _exitMultiView(updateStatus = true) {
+    _pdL1ComparisonRun?.abort();
     _multiViewFocus.reset();
     _multiViewOpenSeq += 1;
     _abortLatestRead('multi-view-open');
@@ -3100,16 +3145,17 @@ function _exitMultiView(updateStatus = true) {
     });
 }
 
-async function _openMultiView(slides = []) {
+async function _openMultiView(slides = [], comparison = null) {
     const uniqueSlides = [];
     for (const slide of slides) {
-        if (slide?.slide_id && !uniqueSlides.some((item) => item.slide_id === slide.slide_id)) {
+        if (slide?.slide_id && !uniqueSlides.some(item => item.slide_id === slide.slide_id
+            && (!comparison || item.comparisonVariant === slide.comparisonVariant))) {
             uniqueSlides.push(slide);
         }
     }
     if (uniqueSlides.length < 2 || uniqueSlides.length > 4) {
         _refreshSameCaseSelection('Select 2 to 4 slides for Multi View.');
-        return;
+        return [];
     }
 
     if ($multiViewContainer && !$multiViewContainer.hidden) _exitMultiView(false);
@@ -3129,7 +3175,13 @@ async function _openMultiView(slides = []) {
     document.body.classList.add('ai-multi-view-active');
     $multiViewContainer.hidden = false;
     $multiViewGrid.className = `multi-view-grid count-${uniqueSlides.length}`;
-    if ($multiViewTitle) $multiViewTitle.textContent = `Multi View · ${uniqueSlides.length} slides`;
+    $multiViewGrid.classList.toggle('pdl1-comparison-grid', Boolean(comparison));
+    $multiViewTitle.textContent = comparison
+        ? `Breast CPS comparison · ${comparison.info.filename}`
+        : `Multi View · ${uniqueSlides.length} slides`;
+    $multiViewDescription.textContent = comparison
+        ? 'Pan and zoom are linked · Click a model to view its results'
+        : 'Click to activate · Double-click to enlarge · Annotation, AI and Info apply to the active slide';
 
     _multiViewPanes.forEach((pane, index) => {
         const slide = uniqueSlides[index];
@@ -3143,7 +3195,9 @@ async function _openMultiView(slides = []) {
         pane.slideInfo = null;
         pane.focusButton.disabled = true;
         pane.analysis = _emptyAnalysisContext();
-        pane.label.textContent = `Loading · ${slide.filename}`;
+        pane.label.textContent = comparison
+            ? `${PD_L1_BREAST_MODELS.get(slide.comparisonVariant)} · Opening`
+            : `Loading · ${slide.filename}`;
     });
 
     requestAnimationFrame(() => {
@@ -3153,43 +3207,51 @@ async function _openMultiView(slides = []) {
     await Promise.all(uniqueSlides.map(async (slide, index) => {
         const pane = _multiViewPanes[index];
         try {
-            const info = await api.openSlide(
+            const info = comparison?.info || await api.openSlide(
                 slide.filename,
                 slide.path || '',
                 'ai',
                 { signal: controller.signal },
             );
             if (openSeq !== _multiViewOpenSeq) return;
-            if (!info?.exists) throw new Error('Slide is unavailable.');
+            if (!info || (!comparison && !info.exists)) throw new Error('Slide is unavailable.');
             const slideInfo = { ...info, filename: slide.filename, browsePath: slide.path || '' };
             pane.slideInfo = slideInfo;
             pane.viewer.setColorCorrectionEnabled(!!api.shouldUseNdpMatch?.(slideInfo));
             pane.viewer.loadSlide(info.slide_id, slideInfo);
             _multiViewFocus.refresh();
-            pane.label.textContent = `${_sameCaseProjectLabel(slide.path)} · ${slide.filename}`;
+            pane.label.textContent = comparison
+                ? `${PD_L1_BREAST_MODELS.get(slide.comparisonVariant)} · Ready`
+                : `${_sameCaseProjectLabel(slide.path)} · ${slide.filename}`;
             pane.label.title = pane.label.textContent;
             requestAnimationFrame(() => {
+                if (openSeq !== _multiViewOpenSeq) return;
                 pane.viewer._resizeCanvas();
                 pane.viewer.fitToWindow();
+                if (comparison) {
+                    pane.viewer.zoom = Math.max(pane.viewer.minZoom, comparison.zoom);
+                    pane.viewer.viewCenterX = comparison.x;
+                    pane.viewer.viewCenterY = comparison.y;
+                    pane.viewer._clampView();
+                    pane.viewer.requestRender();
+                }
             });
         } catch (err) {
             if (_isAbortError(err)) return;
             if (openSeq !== _multiViewOpenSeq) return;
             pane.error.hidden = false;
             pane.error.textContent = `Open failed\n${err?.message || err}`;
-            pane.label.textContent = slide.filename;
+            pane.label.textContent = PD_L1_BREAST_MODELS.get(slide.comparisonVariant) || slide.filename;
         }
     }));
     _finishLatestRead('multi-view-open', controller);
-    if (openSeq === _multiViewOpenSeq) {
-        _multiViewFocus.ready = true;
-        const firstAvailablePane = _multiViewPanes
-            .slice(0, uniqueSlides.length)
-            .find((pane) => pane.slideInfo && pane.error.hidden);
-        if (firstAvailablePane) _activateMultiViewPane(firstAvailablePane, false);
-        _multiViewFocus.refresh();
-        setStatus(`Multi View: ${uniqueSlides.length} slides · click a pane to activate tools`);
-    }
+    if (openSeq !== _multiViewOpenSeq) return [];
+    _multiViewFocus.ready = true;
+    const availablePanes = _multiViewPanes.slice(0, uniqueSlides.length).filter(pane => pane.slideInfo && pane.error.hidden);
+    if (availablePanes.length) _activateMultiViewPane(availablePanes[0], false);
+    _multiViewFocus.refresh();
+    if (!comparison) setStatus(`Multi View: ${uniqueSlides.length} slides · click a pane to activate tools`);
+    return availablePanes;
 }
 
 function _showSameCaseOpenChoice(slideId = '') {
@@ -3460,6 +3522,7 @@ function onDetectionComplete(result, roiPolygons = null, tissueType = null) {
     viewer.defaultConfidence = 0.1;
 
     viewer.setDetectionResults(result.cells, roiPolygons);
+    confidencePreferences.apply(viewer, _lastDetectionModel, tissueType, result);
     viewer.setHiddenDetectionResults?.(result.excluded_cells || [], roiPolygons);
     viewer.setStilHeatmap?.(result.stil_score?.available ? result.stil_score.spatial_heatmap : null);
     _applyInitialQuantiHeVisibility();
@@ -3620,6 +3683,9 @@ function _updatePdScoreDisplay(counts) {
         const score = viableTumor === 0
             ? 0
             : Math.min(100, (posTumor + posImmune) / viableTumor * 100);
+        const comparisonPane = _multiViewPanes.find(pane => pane.viewer === viewer &&
+            pane.slide?.comparisonVariant === _lastDetectionTissue);
+        if (comparisonPane) _setPdL1ComparisonStatus(comparisonPane, `CPS ${score.toFixed(1)}%`);
         $pdScoreLabel.textContent = 'CPS';
         $pdScoreValue.textContent = `${score.toFixed(1)}%`;
         _renderScoreBar($pdScoreBar, [
@@ -3780,13 +3846,19 @@ function buildResultList(result) {
 
     const classCbs = {};
     const perClassCountEls = {};
+    const resultViewer = viewer;
+    const confidenceSliders = confidencePreferences.sliders(
+        resultViewer, _lastDetectionModel, _lastDetectionTissue, result,
+        () => { if (viewer === resultViewer) _updateResultCounts(); },
+    );
+    if (viewer.detectionCells.length) $resultList.appendChild(confidenceSliders.all);
 
     const totalItem = document.createElement('div');
     totalItem.className = 'result-item';
 
     const totalCb = document.createElement('input');
     totalCb.type = 'checkbox';
-    const visibleClassEntries = Object.keys(counts).filter(id => counts[id] > 0);
+    const visibleClassEntries = Object.keys(result.class_names).filter(id => Object.hasOwn(viewer.classVisibility, id));
     const bool_all_visible = visibleClassEntries.every(id => viewer.classVisibility[parseInt(id)] !== false);
     const bool_none_visible = visibleClassEntries.every(id => viewer.classVisibility[parseInt(id)] === false);
     totalCb.checked = bool_all_visible;
@@ -3822,7 +3894,7 @@ function buildResultList(result) {
     for (const [idStr, name] of Object.entries(result.class_names)) {
         const id = parseInt(idStr);
         const count = counts[id] || 0;
-        if (count === 0) continue;
+        if (count === 0 && !Object.hasOwn(viewer.classVisibility, id)) continue;
 
         const color = (_lastDetectionResult.class_colors && _lastDetectionResult.class_colors[idStr])
                       || CLASS_COLORS[id] || '#fff';
@@ -3865,8 +3937,7 @@ function buildResultList(result) {
         });
 
         item.append(cb, dot, nameSpan, countSpan);
-        $resultList.appendChild(item);
-        // Confidence thresholds are fixed for SaMD reproducibility.
+        $resultList.append(item, confidenceSliders.forClass(id, name));
     }
 
     _resultCountRefs = { total: totalCount, perClass: perClassCountEls };
@@ -3987,7 +4058,7 @@ $btnSaveResults?.addEventListener('click', async () => {
             _lastDetectionResult.total_cells = viewer.detectionCells.length;
             _lastDetectionResult.excluded_cells = viewer.hiddenDetectionCells || [];
         }
-        delete _lastDetectionResult.class_confidence;
+        _lastDetectionResult.class_confidence = { ...viewer.classConfidence };
         delete _lastDetectionResult.default_confidence;
         const r = await api.saveDetectionResult(
             currentSlideId, tissue, _lastDetectionResult, aiMode,
@@ -4107,7 +4178,8 @@ async function _openLoadUserEditDialog() {
                     variant,
                     { signal: loadController.signal },
                 );
-                if (!_applyAiResultToTarget(aiTarget, () => _applyLoadedResult(aiMode, variant, r.result))) {
+                const result = applyPdScoreColors(r.result, r.pdl1_cps_colors);
+                if (!_applyAiResultToTarget(aiTarget, () => _applyLoadedResult(aiMode, variant, result))) {
                     setStatus('Result loaded, but its slide is no longer open.');
                     return;
                 }
@@ -5818,10 +5890,92 @@ $btnVsMembrane?.addEventListener('click', () => startVirtualStain('ihc_membrane'
 
 // Quanti PD-L1 scoring.
 $btnPdScore?.addEventListener('click', startPdScore);
+$btnPdL1Compare?.addEventListener('click', startPdL1Comparison);
+
+function _setPdL1ComparisonStatus(pane, status, detail = '') {
+    const label = PD_L1_BREAST_MODELS.get(pane.slide.comparisonVariant);
+    pane.label.textContent = `${label} · ${status}`;
+    pane.label.title = detail ? `${pane.label.textContent}: ${detail.split('\n')[0]}` : pane.label.textContent;
+}
+
+async function startPdL1Comparison() {
+    if (_blockViewerAction() || !currentSlideId || !currentSlideInfo) return;
+    if (_pdL1ComparisonRun) {
+        _pdL1ComparisonRun.abort();
+        return;
+    }
+    if (_runningAiTasks['pd-score']) {
+        setStatus('Wait for the current PD-L1 detection to finish or stop it before comparing models.');
+        return;
+    }
+    const models = [...$pdL1BreastModels.querySelectorAll('input[name="pd-tissue-type"]')]
+        .filter(input => !input.disabled && !input.closest('label').hidden)
+        .map(input => input.value);
+    if (models.length < 2) return;
+
+    const slideId = currentSlideId;
+    const slideInfo = currentSlideInfo;
+    const slide = { slide_id: slideId, filename: slideInfo.filename, path: slideInfo.browsePath ?? currentBrowsePath };
+    const annotations = viewer.annotations.filter(a => a.visible && a.type !== 'point' && a.coordinates.length >= 3);
+    const roi = annotations.length ? annotations.map(a => a.coordinates)
+        : _lastDetectionModel === 'Quanti PD-L1' ? _lastDetectionRoi : null;
+    const comparison = { info: slideInfo, zoom: viewer.zoom, x: viewer.viewCenterX, y: viewer.viewCenterY };
+    const controller = new AbortController();
+    const { signal } = controller;
+    const opening = _openMultiView(models.map(comparisonVariant => ({ ...slide, comparisonVariant })), comparison);
+    _pdL1ComparisonRun = controller;
+    _setButtonRunning($btnPdL1Compare, true);
+    $btnPdL1Compare.setAttribute('aria-label', 'Stop Breast CPS comparison');
+    try {
+        const panes = await opening;
+        if (signal.aborted || !panes.length) return;
+        const byModel = new Map(panes.map(pane => [pane.slide.comparisonVariant, pane]));
+        const finished = new Set();
+        const updateProgress = (model) => {
+            if (model) finished.add(model);
+            $progressLabel.textContent = 'PD-L1 comparison';
+            setProgress(finished.size / panes.length * 100, `${finished.size}/${panes.length} finished`);
+        };
+        setStatus('Comparing Breast CPS models on this slide.');
+        updateProgress();
+        const outcomes = await runPdL1Comparison({
+            api, models: [...byModel.keys()], slideId, roi, signal, wait: sleep,
+            onStatus(model, status, detail) {
+                _setPdL1ComparisonStatus(byModel.get(model), status, detail);
+                if (status === 'Failed' || status === 'Cancelled') updateProgress(model);
+            },
+            onResult(model, result) {
+                const pane = byModel.get(model);
+                _applyAiResultToTarget({ viewer: pane.viewer, slideId }, () => onPdScoreComplete(result, roi, model));
+                updateProgress(model);
+            },
+        });
+        if (signal.aborted) {
+            if (!$multiViewContainer.hidden && _multiViewPanes.some(pane => pane.slide?.comparisonVariant)) {
+                for (const [model, pane] of byModel) {
+                    if (!finished.has(model)) _setPdL1ComparisonStatus(pane, 'Cancelled');
+                }
+                setStatus('PD-L1 comparison stopped. Completed results are still available.');
+            }
+        } else {
+            setStatus(`PD-L1 comparison: ${outcomes.filter(Boolean).length}/${models.length} models completed.`);
+        }
+    } catch (error) {
+        if (!signal.aborted) setStatus(`PD-L1 comparison failed: ${error.message}`);
+    } finally {
+        if (_pdL1ComparisonRun === controller) _pdL1ComparisonRun = null;
+        _setButtonRunning($btnPdL1Compare, false);
+        $btnPdL1Compare.setAttribute('aria-label', 'Compare Breast CPS models in Multi View');
+    }
+}
 
 async function startPdScore() {
     if (_blockViewerAction()) return;
     if (!currentSlideId) return;
+    if (_pdL1ComparisonRun) {
+        setStatus('Wait for the PD-L1 comparison to finish or stop it first.');
+        return;
+    }
     if (await _maybeCancelRunning('pd-score')) return;
 
     const aiTarget = _currentAiTarget();
@@ -5912,6 +6066,7 @@ function onPdScoreComplete(result, roiPolygons = null, tissueType = null) {
     viewer.defaultConfidence = 0.1;
 
     viewer.setDetectionResults(result.cells, roiPolygons);
+    confidencePreferences.apply(viewer, _lastDetectionModel, tissueType, result);
     viewer.setHiddenDetectionResults?.(result.excluded_cells || [], roiPolygons);
 
     const displayCount = viewer.detectionCells.length;
@@ -6056,6 +6211,7 @@ function onPreciseIhcComplete(result, roiPolygons = null, marker = 'HER2') {
     viewer.defaultConfidence = (marker === 'ER_PR' || marker === 'KI_67') ? 0.3 : 0.5;
 
     viewer.setDetectionResults(result.cells, roiPolygons);
+    confidencePreferences.apply(viewer, _lastDetectionModel, marker, result);
     viewer.setHiddenDetectionResults?.(result.excluded_cells || [], roiPolygons);
 
     const displayCount = viewer.detectionCells.length;
@@ -6216,6 +6372,7 @@ $btnVsSplit?.addEventListener('click', () => {
         });
         window.__currentUserRole = normalizedRole;
         window.__currentUserId = String(dict_me._id || '');
+        confidencePreferences.load(dict_me.dict_preferences);
         if (window.__currentUserRole === 'viewer') {
             _applyViewerRoleRestrictions();
         }

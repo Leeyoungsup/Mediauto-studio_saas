@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from asyncio import Lock
 from datetime import datetime, timezone
 from typing import Any
 
+from app.ai_pipelines.scoring import PD_SCORE_CONFIG
 from app.database import get_db, is_db_connected
 
 
@@ -15,6 +17,46 @@ DEFAULT_WORKER_SETTINGS = {
 }
 
 _dict_worker_settings = DEFAULT_WORKER_SETTINGS.copy()
+
+PDL1_CPS_COLORS_SETTINGS_ID = "pdl1_cps_colors"
+DEFAULT_PDL1_CPS_COLORS = PD_SCORE_CONFIG["Stomach"]["class_colors"].copy()
+_pdl1_cps_colors = DEFAULT_PDL1_CPS_COLORS.copy()
+_pdl1_cps_colors_lock = Lock()
+
+
+def get_pdl1_cps_colors() -> dict[int, str]:
+    return _pdl1_cps_colors.copy()
+
+
+async def load_pdl1_cps_colors() -> None:
+    global _pdl1_cps_colors
+    doc = await get_db().app_settings.find_one({"_id": PDL1_CPS_COLORS_SETTINGS_ID}) if is_db_connected() else None
+    stored_colors = (doc or {}).get("colors", {})
+    _pdl1_cps_colors = {
+        class_id: stored_colors.get(str(class_id), default)
+        for class_id, default in DEFAULT_PDL1_CPS_COLORS.items()
+    }
+
+
+async def save_pdl1_cps_colors(colors: dict[int, str], updated_by: str) -> tuple[dict[int, str], dict[int, str]]:
+    global _pdl1_cps_colors
+    async with _pdl1_cps_colors_lock:
+        before = get_pdl1_cps_colors()
+        now = datetime.now(timezone.utc)
+        await get_db().app_settings.update_one(
+            {"_id": PDL1_CPS_COLORS_SETTINGS_ID},
+            {
+                "$set": {
+                    "colors": {str(class_id): color for class_id, color in colors.items()},
+                    "str_updated_by": updated_by,
+                    "dt_updated_at": now,
+                },
+                "$setOnInsert": {"dt_created_at": now},
+            },
+            upsert=True,
+        )
+        _pdl1_cps_colors = colors.copy()
+        return before, get_pdl1_cps_colors()
 
 
 def get_worker_settings() -> dict[str, bool]:

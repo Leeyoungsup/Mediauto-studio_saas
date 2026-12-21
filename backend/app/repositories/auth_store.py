@@ -103,6 +103,17 @@ class PostgresUserStore:
             )
             return bool(result.rowcount)
 
+    async def merge_preferences(self, str_user_id: str, preferences: dict) -> tuple[dict, dict] | None:
+        async with get_postgres_session() as session:
+            user = await session.scalar(select(User).where(User.str_id == str_user_id).with_for_update())
+            if user is None:
+                return None
+            before = user.dict_preferences or {}
+            after = {**before, **preferences}
+            user.dict_preferences = after
+            user.dt_updated_at = datetime.now(timezone.utc)
+            return before, after
+
     async def delete_by_id(self, str_user_id: str) -> bool:
         async with get_postgres_session() as obj_session:
             result = await obj_session.execute(delete(User).where(User.str_id == str_user_id))

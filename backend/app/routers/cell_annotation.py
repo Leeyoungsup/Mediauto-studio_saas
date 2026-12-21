@@ -25,9 +25,11 @@ from app.project_utils import (
     ANNOTATION_AI_OPTION_BY_KEY,
     ANNOTATION_AI_OPTIONS,
     OTHER_CELL_CLASS,
+    apply_pdl1_cps_class_colors,
     cell_annotation_classes_for_ai,
     normalize_annotation_ai_config,
 )
+from app.runtime_settings import get_pdl1_cps_colors
 from app.slide_manager import slide_manager
 from app.ai_pipelines.resolution import preserve_previous_resolution_cache
 from app.ai_pipelines.dedup import cache_has_current_detection_postprocess, processing_metadata
@@ -253,7 +255,7 @@ def _load_cell_classes_for_project(project_path: str) -> list[dict]:
             return list(DEFAULT_CELL_CLASSES)
         payload = json.loads(class_path.read_text(encoding="utf-8"))
         classes = payload.get("classes") if isinstance(payload, dict) else payload
-        return _normalize_cell_classes(classes)
+        return apply_pdl1_cps_class_colors(_normalize_cell_classes(classes))
     except HTTPException:
         raise
     except Exception:
@@ -1425,8 +1427,9 @@ def _run_labeling_assistance_task(task_id: str, slide_id: str, file_path: str, c
 @router.get("/classes")
 async def load_cell_annotation_classes(path: str = Query(..., description="project path or current folder path")):
     class_path = _cell_project_classes_path(path)
+    palette = get_pdl1_cps_colors()
     if not class_path.exists():
-        return {"classes": list(DEFAULT_CELL_CLASSES)}
+        return {"classes": list(DEFAULT_CELL_CLASSES), "pdl1_cps_colors": palette}
     try:
         payload = json.loads(class_path.read_text(encoding="utf-8"))
     except Exception as exc:
@@ -1439,7 +1442,7 @@ async def load_cell_annotation_classes(path: str = Query(..., description="proje
             class_path.write_text(json.dumps({"classes": merged}, ensure_ascii=False, indent=2), encoding="utf-8")
         except Exception as exc:
             print(f"[cell_annotation] class normalization failed: {exc}")
-    return {"classes": merged}
+    return {"classes": apply_pdl1_cps_class_colors(merged), "pdl1_cps_colors": palette}
 
 
 @router.post("/classes", dependencies=[Depends(require_role(UserRole.ADMIN, UserRole.DOCTOR))])
@@ -1460,6 +1463,7 @@ async def save_cell_annotation_classes(
         _normalize_cell_classes(payload.get("classes") if isinstance(payload, dict) else payload),
         [],
     )
+    classes = apply_pdl1_cps_class_colors(classes)
     class_path = _cell_project_classes_path(path)
     class_path.parent.mkdir(parents=True, exist_ok=True)
     class_path.write_text(json.dumps({"classes": classes}, ensure_ascii=False, indent=2), encoding="utf-8")

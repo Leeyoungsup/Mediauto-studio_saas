@@ -9,6 +9,7 @@ from fastapi import HTTPException
 
 from app.config import settings
 from app.database import get_db, is_db_connected
+from app.runtime_settings import get_pdl1_cps_colors
 
 
 ANNOTATION_AI_OPTIONS = [
@@ -168,6 +169,23 @@ def _classes_from_model_metadata(class_names: dict, class_colors: dict) -> list[
     return classes or [dict(OTHER_CELL_CLASS)]
 
 
+def apply_pdl1_cps_class_colors(classes: list[dict]) -> list[dict]:
+    from app.ai_pipelines.scoring import PD_SCORE_CONFIG
+
+    config = PD_SCORE_CONFIG["Stomach"]
+    names = {cls["id"]: cls["name"].lower().replace(" ", "") for cls in classes}
+    class_ids = [str(class_id) for class_id, name in config["class_names"].items()
+                 if names.get(str(class_id)) == name.lower().replace(" ", "")]
+    if not {"0", "1", "2", "3"}.issubset(class_ids):
+        return classes
+
+    palette = get_pdl1_cps_colors()
+    colors = {class_id: _hex_to_rgb(palette[int(class_id)]) for class_id in class_ids}
+    if names.get("other") == "other":
+        colors["other"] = _hex_to_rgb(palette[4])
+    return [{**cls, "color": colors[cls["id"]]} if cls["id"] in colors else cls for cls in classes]
+
+
 def _normalize_cell_class_color(value) -> list[int]:
     if isinstance(value, str):
         return _hex_to_rgb(value)
@@ -249,10 +267,10 @@ def cell_annotation_classes_for_ai(enabled: bool, key: str) -> list[dict]:
         from app.ai_pipelines.scoring import PD_SCORE_CONFIG
 
         dict_model = PD_SCORE_CONFIG.get(str_variant) or {}
-        return _classes_from_model_metadata(
-            dict_model.get("class_names") or {},
-            dict_model.get("class_colors") or {},
-        )
+        colors = dict_model.get("class_colors", {})
+        if dict_model.get("class_schema") == "pdl1_flat_5class":
+            colors = get_pdl1_cps_colors()
+        return _classes_from_model_metadata(dict_model.get("class_names", {}), colors)
     if str_base_model == "Quanti IHC":
         from app.ai_pipelines.scoring import PRECISE_IHC_CONFIG
 
@@ -276,7 +294,9 @@ def sync_project_cell_annotation_classes(str_project_path: str, enabled: bool, k
             existing_classes = _normalize_cell_classes(payload.get("classes") if isinstance(payload, dict) else payload)
         except Exception:
             existing_classes = []
-    classes = _merge_cell_classes(existing_classes, cell_annotation_classes_for_ai(enabled, key))
+    classes = apply_pdl1_cps_class_colors(
+        _merge_cell_classes(existing_classes, cell_annotation_classes_for_ai(enabled, key))
+    )
     path_classes.parent.mkdir(parents=True, exist_ok=True)
     path_classes.write_text(json.dumps({"classes": classes}, ensure_ascii=False, indent=2), encoding="utf-8")
     return classes

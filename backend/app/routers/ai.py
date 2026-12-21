@@ -19,6 +19,7 @@ from app.audit import get_client_ip, log_audit_event
 from app.auth import get_current_user, get_media_user, require_not_viewer
 from app.config import settings
 from app.cpu_layout import ai_executor, ai_result_executor, viewer_executor
+from app.runtime_settings import get_pdl1_cps_colors
 from app.slide_identity import slide_cache_key
 from app.slide_manager import slide_manager
 
@@ -303,6 +304,8 @@ async def get_task_result(task_id: str):
     obj_result = task.get("result")
     if obj_result is None:
         raise HTTPException(410, "AI task result has already been released from memory. Run the analysis again or load the cached result.")
+    if isinstance(obj_result, dict) and (obj_result.get("pd_score") or {}).get("class_schema") == "pdl1_flat_5class":
+        obj_result = {**obj_result, "class_colors": get_pdl1_cps_colors()}
     loop = asyncio.get_running_loop()
     bytes_body = await loop.run_in_executor(
         ai_result_executor, lambda: json.dumps(obj_result, separators=(',', ':')).encode("utf-8")

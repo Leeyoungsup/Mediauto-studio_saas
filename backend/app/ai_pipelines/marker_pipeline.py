@@ -35,6 +35,7 @@ from app.ai_pipelines.resolution import (
     preserve_previous_resolution_cache,
 )
 from app.ai_pipelines.patch_coordinates import patch_coordinate_metadata, validate_patch_coordinate_cache
+from app.runtime_settings import get_pdl1_cps_colors
 from ai.quanti_ihc import (
     PRECISE_IHC_CONFIG,
     compute_allred_score,
@@ -45,7 +46,6 @@ from ai.quanti_pd_l1 import PD_SCORE_CONFIG, compute_pd_score
 from app.ai_pipelines.task_state import (
     TaskCancelled,
     check_cancel,
-    cleanup_cache_paths,
     is_cancel_requested,
     update_task,
 )
@@ -164,8 +164,8 @@ def run_marker_detection_pipeline(
       - Quanti IHC (HER2/ER_PR): 0.5
     text wrapper text text text.
     """
-    list_cleanup_on_cancel = [cache_path]
     try:
+        check_cancel(task_id)
         import torch
         import numpy as np
         import cv2
@@ -179,6 +179,8 @@ def run_marker_detection_pipeline(
 
         dict_class_names = dict_config["class_names"]
         dict_class_colors = dict_config["class_colors"]
+        if dict_config.get("class_schema") == "pdl1_flat_5class":
+            dict_class_colors = get_pdl1_cps_colors()
         int_num_classes = dict_config["num_classes"]
         list_exclude = dict_config.get("exclude_classes") or []
         list_nms_priority = [i for i in range(int_num_classes) if i not in list_exclude]
@@ -225,6 +227,7 @@ def run_marker_detection_pipeline(
                     if cached.get("class_names") != display_names:
                         cached["class_names"] = display_names
                         bool_rewrite_compact_cache = True
+                    cached["class_colors"] = {str(k): v for k, v in dict_class_colors.items() if k not in list_exclude}
 
                 # text text(score_conf_threshold text text text text text text)text
                 # cells text text text score text.
@@ -673,7 +676,6 @@ def run_marker_detection_pipeline(
         update_task(task_id, status="completed", progress=100, result=result)
 
     except TaskCancelled:
-        cleanup_cache_paths(list_cleanup_on_cancel)
         update_task(task_id, status="cancelled", progress=0,
                     status_msg="Cancelled by user", error=None)
         print(f"[cancel] {log_label} cancelled task={task_id}")

@@ -6,7 +6,7 @@
     <title>MeDIAuto AI - Admin</title>
     <link rel="icon" href="assets/app_icon.ico">
     <link rel="stylesheet" href="css/shared-header.css?v=20260901-01">
-    <link rel="stylesheet" href="css/admin.css?v=20260914-audit-01">
+    <link rel="stylesheet" href="css/admin.css?v=20261217-pdl1-settings">
 </head>
 <body>
     <div id="shared-header-root"></div>
@@ -214,6 +214,20 @@
                         <span id="setting-tile-worker-running" class="status-pill pending">-</span>
                     </div>
                 </article>
+                <article class="settings-card">
+                    <h3 id="pdl1-colors-heading">PD-L1 CPS Class Colors</h3>
+                    <p>Applies to Stomach and Breast CPS in AI results and cell annotation.</p>
+                    <form id="pdl1-colors-form">
+                        <fieldset class="settings-color-fields" aria-labelledby="pdl1-colors-heading" disabled>
+                            <label><input type="color" name="2"> Positive Tumor (Epithelial)</label>
+                            <label><input type="color" name="0"> Negative Tumor (Epithelial)</label>
+                            <label><input type="color" name="3"> Positive Immune</label>
+                            <label><input type="color" name="1"> Negative Immune</label>
+                            <label><input type="color" name="4"> Other</label>
+                            <button type="submit" class="admin-btn-primary">Save Colors</button>
+                        </fieldset>
+                    </form>
+                </article>
             </div>
         </section>
     </main>
@@ -281,6 +295,6 @@
     </dialog>
 
     <script src="js/shared-header.js?v=20260901-01"></script>
-    <script src="js/admin.js?v=20260914-audit-01"></script>
+    <script src="js/admin.js?v=20261217-pdl1-settings"></script>
 </body>
 </html>

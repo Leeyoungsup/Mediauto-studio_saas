@@ -926,11 +926,12 @@ export const api = {
         return res.json();
     },
 
-    async saveUserPreferences(preferences = {}) {
+    async saveUserPreferences(preferences = {}, options = {}) {
         const res = await _authFetch(`${API_BASE}/users/me/preferences`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ dict_preferences: preferences }),
+            keepalive: options.keepalive,
         });
         if (!res.ok) throw new Error(await res.text());
         return res.json();

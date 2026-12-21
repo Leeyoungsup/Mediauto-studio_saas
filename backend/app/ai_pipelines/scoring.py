@@ -26,8 +26,8 @@ PD_SCORE_CONFIG = {
             2: "Positive Epithelial", 3: "Positive Immune", 4: "Other",
         },
         "class_colors": {
-            0: "#1f77b4", 1: "#2ca02c", 2: "#d62728",
-            3: "#ff7f0e", 4: "#7f7f7f",
+            0: "#00ffff", 1: "#00ff00", 2: "#ff0000",
+            3: "#ff00ff", 4: "#95a5a6",
         },
         "score_type": "CPS",
         "exclude_classes": [4],
