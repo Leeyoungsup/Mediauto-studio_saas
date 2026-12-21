@@ -4307,6 +4307,13 @@ const RIGHT_PANEL_COLLAPSE_W = 180;
 const RIGHT_PANEL_DEFAULT_W = 380;
 
 function _resizeViewerCanvasSoon() {
+    if ($multiViewContainer && !$multiViewContainer.hidden) {
+        for (const pane of _multiViewPanes) {
+            if (pane.element.hidden || (_multiViewFocus.focusedPane && pane !== _multiViewFocus.focusedPane)) continue;
+            pane.viewer._resizeCanvas();
+        }
+        return;
+    }
     if (viewer && typeof viewer._resizeCanvas === 'function') {
         viewer._resizeCanvas();
     }
