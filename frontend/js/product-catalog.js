@@ -39,7 +39,8 @@ export function createCatalog() {
     const catalog = document.getElementById('product-catalog');
     const management = document.getElementById('project-management');
     const toggle = document.getElementById('product-toggle');
-    let selected = 'Quanti';
+    const families = ['All', ...categories];
+    let selected = 'All';
     let cards = [];
     toggle.addEventListener('click', () => {
         catalog.hidden = !catalog.hidden;
@@ -48,10 +49,11 @@ export function createCatalog() {
     });
 
     function render() {
-        filters.innerHTML = categories.map(name =>
+        filters.innerHTML = families.map(name =>
             `<button aria-pressed="${name === selected}">${esc(name)}</button>`).join('');
-        grid.innerHTML = cards.filter(card => card.category === selected)
-            .map(cardHtml).join('') || `<p>No products are registered in ${esc(selected)} yet.</p>`;
+        const visible = selected === 'All' ? cards : cards.filter(card => card.category === selected);
+        const scope = selected === 'All' ? '' : ` in ${esc(selected)}`;
+        grid.innerHTML = visible.map(cardHtml).join('') || `<p>No products are registered${scope} yet.</p>`;
         grid.querySelectorAll('img[data-cover]').forEach(async img => {
             try {
                 const response = await authFetch('/slides/review-snapshot/' + img.dataset.cover + '-detail/before');
@@ -76,9 +78,7 @@ export function createCatalog() {
         filters.querySelector('[aria-pressed="true"]').focus();
     });
     return projects => {
-        const initial = !cards.length;
         cards = reviewCatalog(projects);
-        if (initial) selected = cards[0]?.category || categories[0];
         render();
     };
 }
