@@ -2,7 +2,7 @@ import { reviewCopy } from './review-copy.js?v=20261229-marker';
 import { authFetch } from './project-session.js?v=20261229-pdl1-group';
 import { modelGuide } from './model-guide.js?v=20261229-scores';
 import { categories, reviewCatalog, collectionUrl } from './product-data.js?v=20261229-pdl1-group';
-import { mountComparison, exampleFor, readComparison } from './review-comparison.js?v=20261229-play';
+import { mountComparison, exampleFor, readComparison } from './review-comparison.js?v=20261229-polish';
 import { esc } from './common-utils.js?v=20261204-folder-icon';
 
 const byId = id => document.getElementById(id);
@@ -28,12 +28,32 @@ let resumeOnIdle = false;
 let pointerHeld = false;
 let timer;
 let pending;
+let progress;
+
+function startCountdown(callback, duration) {
+    const bar = feature.querySelector('.compare-progress');
+    if (bar?.animate) {
+        if (progress?.effect.target !== bar || progress.effect.getTiming().duration !== duration) {
+            progress?.cancel();
+            progress = bar.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }],
+                { duration, fill: 'forwards' });
+        } else {
+            progress.currentTime = 0;
+            progress.play();
+        }
+    }
+    timer = setTimeout(callback, duration);
+}
 
 function resetIdleTimer() {
     if (!resumeOnIdle) return;
     clearTimeout(timer);
-    if (pointerHeld || document.hidden || dialog.open) return;
-    timer = setTimeout(() => {
+    if (pointerHeld || document.hidden || dialog.open) {
+        progress?.cancel();
+        progress = null;
+        return;
+    }
+    startCountdown(() => {
         resumeOnIdle = false;
         feature.setAttribute('aria-live', 'off');
         return advance();
@@ -43,12 +63,14 @@ function resetIdleTimer() {
 function schedule() {
     clearTimeout(timer);
     pending?.abort();
+    progress?.cancel();
+    progress = null;
     const enabled = playlist.length > 1 && position >= 0 && !reducedMotion?.matches;
     if (!enabled) resumeOnIdle = false;
     feature.setAttribute('aria-live', enabled && !resumeOnIdle ? 'off' : 'polite');
     if (!enabled || document.hidden || dialog.open) return;
     if (resumeOnIdle) resetIdleTimer();
-    else timer = setTimeout(advance, 7000);
+    else startCountdown(advance, 7000);
 }
 
 // Keep the controls and unchanged product copy steady when only the marker changes.
@@ -107,6 +129,7 @@ async function advance() {
         await transitionTo(next, images, signal);
         return;
     }
+    progress?.cancel();
     feature.setAttribute('aria-live', 'polite');
 }
 
@@ -150,7 +173,7 @@ function selectDataset(card, index, images) {
     const count = Number(project.slide_count || 0);
     const choices = card.datasets.map((dataset, i) =>
         `<button data-choice="${i}" aria-pressed="${i === index}">${esc(dataset.label || 'Slides')}</button>`).join('');
-    const action = `<a href="${collectionUrl(card, path)}" class="review-primary">Open collection →</a>
+    const action = `<a href="${collectionUrl(card, path)}" class="review-primary">Open collection <span aria-hidden="true">→</span></a>
            <span>${count} slide${count === 1 ? '' : 's'}</span>`;
     feature.innerHTML = `<div class="review-copy">
         <div class="review-kicker">${esc(card.category)} · Interactive review</div>

@@ -1,6 +1,3 @@
-.review-copy .model-guide { --guide-text: 15px; --guide-small: 14px; }
-.review-copy .model-guide summary { gap: 6px; line-height: 1.5; }
-.review-copy .model-guide summary span { text-wrap: pretty; }
 .model-guide { display: grid; gap: 7px; margin: 14px 0; }
 .model-guide details { border: 1px solid #dfe1f4; border-radius: 10px; background: #f7f8ff; }
 .model-guide summary {
@@ -23,3 +20,22 @@
 .model-guide .guide-example b { display: block; color: #5143a1; font-size: var(--guide-small, 12px); }
 .model-guide .guide-body .guide-note { color: #58617a; font-size: var(--guide-small, 12px); }
 .product-copy .model-guide { margin-bottom: 0; }
+
+/* Home uses a compact list, while product cards keep their individual panels. */
+.review-copy .model-guide {
+    --guide-text: 15px; --guide-small: 14px;
+    margin: 20px 0 24px; gap: 0; border-top: 1px solid var(--home-border);
+}
+.review-copy .model-guide details {
+    border: 0; border-bottom: 1px solid var(--home-border); border-radius: 0; background: transparent;
+}
+.review-copy .model-guide summary {
+    gap: 5px; padding: 14px 30px 14px 0; color: #475772; line-height: 1.5; border-radius: 0;
+}
+.review-copy .model-guide summary strong { color: var(--home-text); font-weight: 640; }
+.review-copy .model-guide summary span { text-wrap: pretty; }
+.review-copy .model-guide summary::after { top: 19px; right: 6px; border-color: #596c8b; }
+.review-copy .model-guide summary:hover { background: transparent; }
+.review-copy .model-guide :is(summary:hover, details[open] summary) strong { color: var(--home-accent); }
+.review-copy .model-guide .guide-body { padding: 0 0 18px; }
+.review-copy .model-guide .guide-example { border: 1px solid var(--home-border); padding: 12px 14px; }

@@ -54,11 +54,12 @@ export function mountComparison(root, card, path, overview) {
                 <button data-view="context">Overview</button><button data-view="detail">Detail</button>
             </div>
         </div>
+        <div class="compare-progress" aria-hidden="true"></div>
         <div class="compare-stage">
             <div class="compare-layers"></div>
             <div class="compare-controls" hidden>
                 <span class="compare-original">Original</span><span class="compare-result"></span>
-                <div class="compare-line" aria-hidden="true"><b>‹ ›</b></div>
+                <div class="compare-line" aria-hidden="true"><b><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 8-4 4 4 4m8-8 4 4-4 4"/></svg></b></div>
                 <input type="range" min="0" max="100" value="50" aria-label="Original image percentage">
             </div>
             <span class="compare-status" role="status"></span>

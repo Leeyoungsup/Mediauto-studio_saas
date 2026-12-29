@@ -5,10 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>MeDIAuto AI — Home</title>
     <link rel="icon" href="assets/app_icon.ico">
+    <link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="css/shared-header.css?v=20261229-projects">
     <link rel="stylesheet" href="css/home.css?v=20261229-products-nav">
-    <link rel="stylesheet" href="css/review-home.css?v=20261229-marker">
-    <link rel="stylesheet" href="css/model-guide.css?v=20261229-readability">
+    <link rel="stylesheet" href="css/review-home.css?v=20261229-polish">
+    <link rel="stylesheet" href="css/model-guide.css?v=20261229-polish">
 </head>
 <body class="home-dashboard">
     <div id="shared-header-root"></div>
@@ -16,7 +17,7 @@
         <section class="review-showcase" aria-label="Choose a product to review">
             <div class="review-tabs">
                 <div id="review-categories" role="group" aria-label="Product category"></div>
-                <a href="/project" class="section-link">All products →</a>
+                <a href="/project" class="section-link">All products <span aria-hidden="true">→</span></a>
             </div>
             <div id="review-products" role="group" aria-label="AI products"></div>
             <select id="review-picker" aria-label="Select AI product"></select>
@@ -28,8 +29,8 @@
                 <p>Tell the research team about a result or a step that was hard to use.</p>
             </div>
             <div class="review-actions">
-                <button type="button" id="quick-upload" hidden>Upload slide</button>
-                <button type="button" id="open-feedback" class="review-primary">Share feedback</button>
+                <button type="button" id="quick-upload" hidden><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>Upload slide</button>
+                <button type="button" id="open-feedback" class="review-primary"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24"><path d="M20.5 14a4 4 0 0 1-4 4H10l-6 4V7a4 4 0 0 1 4-4h8.5a4 4 0 0 1 4 4zM8 9h8m-8 4h5"/></svg>Share feedback</button>
             </div>
         </aside>
         <details class="home-section review-stats">
@@ -67,6 +68,6 @@
     </footer>
 
     <script src="js/shared-header.js?v=20261229-products-nav"></script>
-    <script type="module" src="js/home.js?v=20261229-marker"></script>
+    <script type="module" src="js/home.js?v=20261229-polish"></script>
 </body>
 </html>
