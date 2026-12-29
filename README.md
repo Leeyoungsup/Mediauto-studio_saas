@@ -397,6 +397,17 @@ Windows에서는 `start.bat`를 실행한다. 기본 주소는 `http://localhost
 - [docs/color_match_analysis.md](docs/color_match_analysis.md) — Hamamatsu NDP 색 매칭 분석
 
 
-### 홈 비교 이미지 배포
+### 홈 비교 이미지 준비
 
-서버의 `docs/MeDIAuto-AI (1) (1).html`을 원본 그대로 유지합니다. `backend/app/review_examples.py`에서 파일 해시를 확인한 뒤 포함된 WebP 이미지 쌍만 읽습니다. 이 파일은 공개 정적 폴더에 복사하지 않습니다. 자료를 갱신할 때는 비교 영역과 항목 ID를 확인하고 `SOURCE_SHA256`을 갱신한 뒤 백엔드를 재시작합니다. 파일이 없거나 해시가 일치하지 않으면 비교 기능을 비활성화하고 가능한 경우 프로젝트 원본 이미지만 표시합니다.
+`backend/scripts/build_review_snapshots.py`가 서버에 등록된 슬라이드의 원본 타일과 해당 슬라이드에 저장된 검출 결과, 가상염색 타일 또는 라벨링 제안을 읽습니다. 홈은 미리 만든 WebP만 인증 후 요청합니다. 미리보기는 `AI_RESULTS_DIR/.home-previews/`에 저장되며 공개 정적 파일에 포함하지 않습니다.
+
+백엔드 환경에서 PostgreSQL 설정과 데이터 경로를 불러온 뒤 실행합니다. 렌더링에는 Node.js, playwright-core와 Chrome이 필요합니다. 기본 브라우저 경로는 `/usr/bin/google-chrome`이며 `CHROME_BIN`으로 지정할 수 있습니다.
+
+```bash
+cd backend
+npm install --prefix "$HOME/.local/share/mediauto-preview" playwright-core@1.66.1
+export NODE_PATH="$HOME/.local/share/mediauto-preview/node_modules"
+python scripts/build_review_snapshots.py
+```
+
+특정 결과만 다시 준비할 때는 `python scripts/build_review_snapshots.py pd-stomach pd-kp`처럼 항목을 지정합니다. 항목별 프로젝트와 모델은 `app/review_examples.py`의 `EXAMPLES`, 대표 슬라이드는 `app/product_covers.py`의 `COVERS`에서 관리합니다. 원본·결과 파일의 크기나 수정 시각이 달라지면 비교가 비활성화되므로 해당 항목을 다시 준비합니다. 색상 설정 변경 후에도 다시 실행하면 반영됩니다. 미리보기를 교체할 때 서버를 재시작할 필요는 없습니다.

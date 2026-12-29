@@ -72,7 +72,7 @@ def _project_inventory():
     return inventory
 
 
-@router.get("/review-example/{pair_id}/{side}")
+@router.get("/review-snapshot/{pair_id}/{side}")
 def get_review_example(pair_id: str, side: str):
     from app.review_examples import comparison_image
 

@@ -1,5 +1,5 @@
 import { buildCatalog } from './product-data.js?v=20261229-wsi';
-import { mountComparison } from './review-comparison.js?v=20261229-compare';
+import { mountComparison } from './review-comparison.js?v=20261229-snapshots';
 import { esc } from './common-utils.js?v=20261204-folder-icon';
 
 const byId = id => document.getElementById(id);

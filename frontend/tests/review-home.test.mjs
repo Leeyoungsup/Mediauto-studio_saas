@@ -46,17 +46,21 @@ test('home restores the product and collection and keeps slide identifiers out o
     assert.equal(copied, 'MeDIAuto AI · Quanti Breast PDL1 · Usability\n\nReview text');
 });
 
-test('review examples distinguish shared demonstrations from collection-specific results', async () => {
-    const { exampleFor } = await import('../js/review-comparison.js?v=20261229-compare');
+test('each collection and model uses its own slide snapshot', async () => {
+    const { exampleFor } = await import('../js/review-comparison.js?v=20261229-snapshots');
     assert.equal(exampleFor({}, 'HnE(BR)')[0], 'he-breast');
     assert.equal(exampleFor({}, 'HnE(ST)')[0], 'he-stomach');
     assert.equal(exampleFor({}, 'IHC(ER,PR)')[0], 'er-pr');
     assert.equal(exampleFor({}, 'IHC(KI-67)')[0], 'ki67');
     assert.equal(exampleFor({}, 'IHC(HER2)')[0], 'her2');
-    assert.equal(exampleFor({ shared: true }, 'IHC(HER2)')[0], 'virtual-he');
+    assert.equal(exampleFor({ shared: true }, 'IHC(HER2)')[0], 'vs-her2');
     assert.equal(exampleFor({ annotation: true }, '')[0], 'ai-assistance');
     const pd = { family: 'Quanti PD-L1' };
-    assert.deepEqual(exampleFor(pd, 'IHC(PD-L1)'), exampleFor(pd, 'KP PD-L1(Breast)'));
-    assert.match(exampleFor(pd, '')[1], /Shared example/);
+    assert.equal(exampleFor(pd, 'IHC(PD-L1)')[0], 'pd-stomach');
+    assert.equal(exampleFor(pd, 'KP PD-L1(Breast)')[0], 'pd-kp');
+    assert.equal(exampleFor(pd, 'pd-l1_br_mssfc5z7')[0], 'pd-breast');
+    assert.equal(exampleFor(pd, 'leica_pd-l1_st_mqkbqqym')[0], 'pd-leica');
+    assert.equal(exampleFor({ shared: true }, 'IHC(ER,PR)')[0], 'vs-er-pr');
+    assert.equal(exampleFor({ shared: true }, 'IHC(KI-67)')[0], 'vs-ki67');
     assert.equal(exampleFor({}, 'new-project'), null);
 });

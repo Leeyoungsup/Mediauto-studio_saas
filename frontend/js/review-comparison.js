@@ -2,6 +2,10 @@ import { authFetch } from './project-session.js?v=20261229-catalog';
 import { loadProductCover } from './product-cover.js?v=20261229-review';
 
 const fields = {
+    'pd-l1_br_mssfc5z7': ['pd-breast', 'Breast CPS · Test C'],
+    'KP PD-L1(Breast)': ['pd-kp', 'Breast CPS · KP · Test C'],
+    'IHC(PD-L1)': ['pd-stomach', 'Stomach CPS · Test C'],
+    'leica_pd-l1_st_mqkbqqym': ['pd-leica', 'Leica · Legacy Stomach CPS'],
     'HnE(BR)': ['he-breast', 'Breast H&E'],
     'HnE(ST)': ['he-stomach', 'Stomach H&E'],
     'IHC(HER2)': ['her2', 'HER2'],
@@ -10,14 +14,14 @@ const fields = {
 };
 
 export function exampleFor(card, path) {
-    if (card.annotation) return ['ai-assistance', 'Cell annotation', 'Suggested labels'];
-    if (card.shared) return ['virtual-he', 'IHC · Shared example', 'Virtual H&E'];
-    if (card.family === 'Quanti PD-L1') return ['pdl1', 'PD-L1 CPS · Shared example'];
-    return Object.hasOwn(fields, path) ? fields[path] : null;
+    if (card.annotation) return ['ai-assistance', 'Cell annotation · Stomach PD-L1', 'Suggested labels'];
+    if (!Object.hasOwn(fields, path)) return null;
+    const [key, title] = fields[path];
+    return card.shared ? ['vs-' + key, title + ' · IHC', 'Virtual H&E'] : fields[path];
 }
 
 async function readImage(pair, side, signal) {
-    const response = await authFetch(`/slides/review-example/${pair}/${side}`, { signal });
+    const response = await authFetch(`/slides/review-snapshot/${pair}/${side}`, { signal });
     if (!response?.ok) throw new Error('Unavailable comparison');
     const url = URL.createObjectURL(await response.blob());
     try {
@@ -55,7 +59,7 @@ export function mountComparison(root, card, path) {
             <span class="compare-status" role="status"></span>
         </div>
         <div class="compare-caption">
-            <span>Recorded example · Drag to compare</span><button type="button">Reset split</button>
+            <span>Saved result · Drag to compare</span><button type="button">Reset split</button>
         </div>`;
     const find = selector => root.querySelector(selector);
     find('.compare-bar strong').textContent = title;

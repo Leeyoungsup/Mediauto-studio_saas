@@ -126,7 +126,7 @@
 2. 경계선을 움직이면 왼쪽에 원본, 오른쪽에 AI 결과가 보입니다. 키보드 방향키로도 조절할 수 있습니다. `Reset split`을 누르면 중앙으로 돌아갑니다.
 3. `Review focus`에서 검토할 내용을 확인합니다. `Open collection`에서 선택한 데이터셋의 실제 슬라이드를 엽니다. AI 보조 라벨링은 `Open cell annotation`에서 시작합니다.
 
-비교 예시는 미리 저장한 화면입니다. PD-L1은 두 장기에서 같은 CPS 예시를 사용하며, VS는 IHC에서 변환한 Virtual H&E 예시를 공유합니다. 프로젝트의 최신 분석 결과는 해당 슬라이드에서 확인하세요.
+비교 이미지는 등록된 슬라이드의 같은 영역과 저장된 AI 결과로 미리 만듭니다. 유방암 기본 및 KP와 위암 NDPI는 CPS Test C, 위암 Leica는 기존 Stomach CPS 결과를 사용합니다. 가상염색은 마커별로 해당 원본과 Virtual H&E 결과를 비교합니다. 검출 표시는 미리보기 생성 시점의 기준을 사용하므로 개인별 Confidence 설정에 따른 결과는 해당 슬라이드에서 확인하세요.
 
 전체 제품 목록은 `All products`에서 열 수 있습니다. 하단의 `Slide counts by project and hospital`을 펼치면 프로젝트별·병원별 슬라이드 수를 확인할 수 있습니다.
 
