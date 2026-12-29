@@ -1,3 +1,4 @@
+import { reviewCopy } from './review-copy.js?v=20261229-marker';
 import { authFetch } from './project-session.js?v=20261229-pdl1-group';
 import { modelGuide } from './model-guide.js?v=20261229-scores';
 import { categories, reviewCatalog, collectionUrl } from './product-data.js?v=20261229-pdl1-group';
@@ -20,9 +21,7 @@ const selectionKey = 'home-review-selection';
 let selection = {};
 try { selection = JSON.parse(sessionStorage.getItem(selectionKey)) || {}; } catch { /* Storage unavailable */ }
 
-const playback = byId('review-playback');
 const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
-let playing = !reducedMotion?.matches;
 let playlist = [];
 let position = -1;
 let resumeOnIdle = false;
@@ -30,24 +29,13 @@ let pointerHeld = false;
 let timer;
 let pending;
 
-function updatePlaybackControls() {
-    playback.hidden = playlist.length < 2 || position < 0;
-    playback.textContent = playing ? 'Pause' : 'Play';
-    playback.setAttribute('aria-label', playing ? 'Pause slideshow' : 'Play slideshow');
-    playback.dataset.playing = String(playing);
-    feature.setAttribute('aria-live', playing && !playback.hidden ? 'off' : 'polite');
-    playback.title = !playing && resumeOnIdle ? 'Resumes after 10 seconds of inactivity' : '';
-}
-
 function resetIdleTimer() {
-    if (playing || !resumeOnIdle) return;
+    if (!resumeOnIdle) return;
     clearTimeout(timer);
-    if (pointerHeld || playback.hidden || document.hidden || dialog.open) return;
+    if (pointerHeld || document.hidden || dialog.open) return;
     timer = setTimeout(() => {
-        // Advance immediately, without adding a second seven-second wait.
-        playing = true;
         resumeOnIdle = false;
-        updatePlaybackControls();
+        feature.setAttribute('aria-live', 'off');
         return advance();
     }, 10000);
 }
@@ -55,19 +43,19 @@ function resetIdleTimer() {
 function schedule() {
     clearTimeout(timer);
     pending?.abort();
-    updatePlaybackControls();
-    if (playing && !playback.hidden && !document.hidden && !dialog.open) {
-        timer = setTimeout(advance, 7000);
-    } else {
-        resetIdleTimer();
-    }
+    const enabled = playlist.length > 1 && position >= 0 && !reducedMotion?.matches;
+    if (!enabled) resumeOnIdle = false;
+    feature.setAttribute('aria-live', enabled && !resumeOnIdle ? 'off' : 'polite');
+    if (!enabled || document.hidden || dialog.open) return;
+    if (resumeOnIdle) resetIdleTimer();
+    else timer = setTimeout(advance, 7000);
 }
 
 // Keep the controls and unchanged product copy steady when only the marker changes.
 function transitionText(productChanged) {
     return feature.querySelectorAll(productChanged
         ? '.review-copy, .compare-bar strong, .compare-legend'
-        : '.model-guide, .review-start, .compare-bar strong, .compare-legend');
+        : '.review-copy > p, .model-guide, .review-start, .compare-bar strong, .compare-legend');
 }
 
 async function transitionTo(next, images, signal) {
@@ -119,24 +107,15 @@ async function advance() {
         await transitionTo(next, images, signal);
         return;
     }
-    pause(false);
+    feature.setAttribute('aria-live', 'polite');
 }
 
-function pause(temporary = true) {
+function pause() {
     feature.querySelector('.compare-previous')?.remove();
-    playing = false;
-    resumeOnIdle = temporary && !reducedMotion?.matches;
+    resumeOnIdle = true;
     schedule();
 }
 
-playback.addEventListener('click', () => {
-    if (playing) return pause();
-    playing = true;
-    resumeOnIdle = false;
-    const detail = feature.querySelector('[data-view="detail"][aria-pressed="true"]');
-    if (detail) feature.querySelector('[data-view="context"]').click();
-    schedule();
-});
 feature.addEventListener('pointerdown', () => pause());
 feature.addEventListener('focusin', () => pause());
 feature.addEventListener('input', () => pause());
@@ -158,12 +137,13 @@ document.addEventListener('visibilitychange', () => {
     pointerHeld = false;
     schedule();
 });
-reducedMotion?.addEventListener('change', event => { if (event.matches) pause(); });
+reducedMotion?.addEventListener('change', schedule);
 
 function selectDataset(card, index, images) {
     const { path, project } = card.datasets[index];
     selection = { product: card.title, path };
     position = playlist.findIndex(item => item.card === card && item.index === index);
+    const { summary, review } = reviewCopy[playlist[position]?.key] ?? card;
     if (!images) {
         try { sessionStorage.setItem(selectionKey, JSON.stringify(selection)); } catch { /* Optional */ }
     }
@@ -175,8 +155,8 @@ function selectDataset(card, index, images) {
     feature.innerHTML = `<div class="review-copy">
         <div class="review-kicker">${esc(card.category)} · Interactive review</div>
         <h1>${esc(card.title)}</h1>
-        <p>${esc(card.summary)}</p>
-        ${card.review ? `<p class="focus-note"><strong>Review focus</strong> ${esc(card.review)}</p>` : ''}
+        <p>${esc(summary)}</p>
+        ${review ? `<p class="focus-note"><strong>Review focus</strong> ${esc(review)}</p>` : ''}
         ${card.datasets.length > 1 ? `<div class="review-choices" role="group" aria-label="Slide collection">${choices}</div>` : ''}
         ${modelGuide(card, path)}
         <div class="review-start">${action}</div>

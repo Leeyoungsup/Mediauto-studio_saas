@@ -125,10 +125,8 @@ test('Home cycles through marker overviews, skips missing previews and pauses fo
     }
     assert.equal(requests.length, 10);
     assert.ok(requests.every(url => url.includes('-context/')));
-    const playback = byId('review-playback');
     assert.equal(delay, 7000);
-    playback.click();
-    assert.equal(playback.textContent, 'Play');
+    feature.focusin();
     assert.equal(delay, 10000);
     const pausedTimer = timerId;
     events.pointermove();
@@ -146,14 +144,16 @@ test('Home cycles through marker overviews, skips missing previews and pauses fo
     assert.equal(delay, 10000);
     await advance();
     assert.match(feature.innerHTML, /Allred score/);
-    assert.equal(playback.textContent, 'Pause');
+    assert.match(feature.innerHTML, /boundary between 0\+ and 1\+/);
     assert.equal(delay, 7000);
     feature.input();
     assert.equal(delay, 10000);
-    playback.click();
+    await advance();
+    assert.match(feature.innerHTML, /Each positive nucleus counts once/);
     assert.equal(delay, 7000);
     assert.equal(typeof advance, 'function');
     showReviewProducts([{ path: 'IHC(HER2)' }]);
     assert.equal(advance, null);
-    assert.equal(byId('review-playback').hidden, true);
+    assert.match(feature.innerHTML, /HER2 grades membrane staining/);
+    assert.doesNotMatch(feature.innerHTML, /Quantify four breast markers/);
 });

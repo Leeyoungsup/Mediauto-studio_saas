@@ -147,23 +147,3 @@
     .compare-legend { padding: 12px; gap: 8px 12px; }
     .compare-caption button { flex-shrink: 0; }
 }
-
-.review-tools { display: flex; align-items: center; gap: 18px; }
-#review-playback {
-    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-    min-width: 88px; padding: 7px 12px; color: #4939a8; background: #f3f1ff;
-    border-radius: 18px; font-size: 14px; font-weight: 600;
-}
-#review-playback[hidden] { display: none; }
-#review-playback:hover { background: #e9e5ff; }
-#review-playback::before {
-    content: ''; width: 3px; height: 11px; border-inline: 3px solid currentColor;
-}
-#review-playback[data-playing=false]::before {
-    width: 0; height: 0; border: 6px solid transparent; border-left: 9px solid currentColor;
-    border-right: 0;
-}
-@media (max-width: 540px) {
-    .review-tools { width: 100%; justify-content: space-between; }
-    .review-tools a { margin-left: auto; }
-}
