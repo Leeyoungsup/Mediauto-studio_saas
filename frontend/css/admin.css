@@ -589,3 +589,22 @@ html, body {
     opacity: 0.55;
     cursor: not-allowed;
 }
+
+.admin-tabs { flex-wrap: wrap; }
+#feedback-list { display: grid; gap: 12px; }
+.feedback-entry {
+    padding: 18px 20px;
+    border-radius: 12px;
+    border: 1px solid var(--admin-border);
+    background: var(--admin-surface);
+    overflow-wrap: anywhere;
+}
+.feedback-entry header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.feedback-entry h3 { margin: 0; font-size: 16px; }
+.feedback-entry span {
+    font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 12px;
+    background: var(--admin-accent-soft); color: var(--admin-accent-hover);
+}
+.feedback-entry time, .feedback-entry footer { font-size: 13px; color: var(--admin-text-dim); }
+.feedback-entry time { margin-left: auto; }
+.feedback-entry p { white-space: pre-wrap; font-size: 15px; line-height: 1.6; margin: 12px 0; }

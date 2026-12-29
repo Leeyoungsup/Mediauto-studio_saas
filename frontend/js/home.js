@@ -1,4 +1,4 @@
-import { showReviewProducts } from './review-home.js?v=20261229-snapshots';
+import { showReviewProducts } from './review-home.js?v=20261229-feedback';
 import { startProjectPage, fetchProjects } from './project-session.js?v=20261229-catalog';
 import { renderProjectDashboardCharts } from './project-charts.js?v=20261229-projects';
 

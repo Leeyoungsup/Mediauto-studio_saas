@@ -2,7 +2,7 @@ import { esc as _esc } from './common-utils.js?v=20261204-folder-icon';
 import { startProjectPage, authFetch, fetchProjects } from './project-session.js?v=20261229-catalog';
 import { projectAiFields, fillProjectAi, summarizeProjectAi } from './project-ai.js?v=20261229-projects';
 
-import { createCatalog } from './product-catalog.js?v=20261229-review';
+import { createCatalog } from './product-catalog.js?v=20261229-scores';
 
 const updateCatalog = createCatalog();
 const currentUser = startProjectPage('project');

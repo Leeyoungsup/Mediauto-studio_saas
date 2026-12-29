@@ -1,11 +1,11 @@
+import { readLegend, displayLegend } from './review-legend.js?v=20261229-classes';
 import { authFetch } from './project-session.js?v=20261229-catalog';
 import { loadProductCover } from './product-cover.js?v=20261229-review';
 
 const fields = {
-    'pd-l1_br_mssfc5z7': ['pd-breast', 'Breast CPS · Test C'],
-    'KP PD-L1(Breast)': ['pd-kp', 'Breast CPS · KP · Test C'],
+    'pd-l1_br_mssfc5z7': ['pd-breast', 'Breast CPS · Test B'],
+    'KP PD-L1(Breast)': ['pd-kp', 'Breast CPS · KP · Test B'],
     'IHC(PD-L1)': ['pd-stomach', 'Stomach CPS · Test C'],
-    'leica_pd-l1_st_mqkbqqym': ['pd-leica', 'Leica · Legacy Stomach CPS'],
     'HnE(BR)': ['he-breast', 'Breast H&E'],
     'HnE(ST)': ['he-stomach', 'Stomach H&E'],
     'IHC(HER2)': ['her2', 'HER2'],
@@ -14,7 +14,7 @@ const fields = {
 };
 
 export function exampleFor(card, path) {
-    if (card.annotation) return ['ai-assistance', 'Cell annotation · Stomach PD-L1', 'Suggested labels'];
+    if (card.precise) return ['precise-' + card.precise.toLowerCase(), card.precise + ' H&E', 'Tissue classes'];
     if (!Object.hasOwn(fields, path)) return null;
     const [key, title] = fields[path];
     return card.shared ? ['vs-' + key, title + ' · IHC', 'Virtual H&E'] : fields[path];
@@ -23,14 +23,16 @@ export function exampleFor(card, path) {
 async function readImage(pair, side, signal) {
     const response = await authFetch(`/slides/review-snapshot/${pair}/${side}`, { signal });
     if (!response?.ok) throw new Error('Unavailable comparison');
-    const url = URL.createObjectURL(await response.blob());
+    const blob = await response.blob();
+    const legend = side === 'after' ? readLegend(await blob.arrayBuffer()) : [];
+    const url = URL.createObjectURL(blob);
     try {
         const img = new Image();
         img.src = url;
         img.alt = side === 'before' ? 'Original tissue' : 'AI result';
         await img.decode();
         if (img.naturalWidth !== 1600 || img.naturalHeight !== 1000) throw new Error('Unexpected dimensions');
-        return img;
+        return { img, legend };
     } finally {
         URL.revokeObjectURL(url);
     }
@@ -58,8 +60,9 @@ export function mountComparison(root, card, path) {
             </div>
             <span class="compare-status" role="status"></span>
         </div>
+        <ul class="compare-legend" aria-label="Class colors" hidden></ul>
         <div class="compare-caption">
-            <span>Saved result · Drag to compare</span><button type="button">Reset split</button>
+            <span>${card.precise ? 'Class colors blend by probability' : 'Saved result · Drag to compare'}</span><button type="button">Reset split</button>
         </div>`;
     const find = selector => root.querySelector(selector);
     find('.compare-bar strong').textContent = title;
@@ -67,6 +70,7 @@ export function mountComparison(root, card, path) {
     const controls = find('.compare-controls');
     const range = find('input');
     const layers = find('.compare-layers');
+    const legend = find('.compare-legend');
     const status = find('.compare-status');
     const reset = find('.compare-caption button');
     const buttons = root.querySelectorAll('[data-view]');
@@ -86,17 +90,19 @@ export function mountComparison(root, card, path) {
         status.textContent = 'Loading comparison…';
         controls.hidden = reset.disabled = true;
         layers.replaceChildren();
+        displayLegend(legend, []);
         split(50);
         try {
             const pair = key + '-' + view;
             const images = await Promise.all(['before', 'after'].map(side => readImage(pair, side, signal)));
             if (signal.aborted) return;
-            layers.replaceChildren(...images);
+            layers.replaceChildren(...images.map(image => image.img));
+            displayLegend(legend, images[1].legend);
             controls.hidden = reset.disabled = false;
             status.textContent = '';
         } catch {
             if (signal.aborted) return;
-            const url = card.annotation ? null : await loadProductCover(path);
+            const url = await loadProductCover(path);
             if (signal.aborted) return;
             if (url) {
                 const image = new Image();

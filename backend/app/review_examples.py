@@ -9,19 +9,34 @@ from app.slide_identity import slide_cache_key
 
 # Each example belongs to exactly one collection and one saved result.
 EXAMPLES = {
+    "precise-stomach": ("HnE(ST)", "Precise HE Heatmap", "Stomach"),
+    "precise-breast": ("HnE(BR)", "Precise HE Heatmap", "Breast"),
     "he-breast": ("HnE(BR)", "Quanti HE", "Breast"),
     "he-stomach": ("HnE(ST)", "Quanti HE", "Stomach"),
     "her2": ("IHC(HER2)", "Quanti IHC", "HER2"),
     "er-pr": ("IHC(ER,PR)", "Quanti IHC", "ER_PR"),
     "ki67": ("IHC(KI-67)", "Quanti IHC", "KI_67"),
-    "pd-breast": ("pd-l1_br_mssfc5z7", "Quanti PD-L1", "Breast_Test_C"),
-    "pd-kp": ("KP PD-L1(Breast)", "Quanti PD-L1", "Breast_Test_C"),
+    "pd-breast": ("pd-l1_br_mssfc5z7", "Quanti PD-L1", "Breast_Test_B"),
+    "pd-kp": ("KP PD-L1(Breast)", "Quanti PD-L1", "Breast_Test_B"),
     "pd-stomach": ("IHC(PD-L1)", "Quanti PD-L1", "Stomach_Test_C"),
-    "pd-leica": ("leica_pd-l1_st_mqkbqqym", "Quanti PD-L1", "Stomach"),
     "vs-her2": ("IHC(HER2)", "VS IHC", "mpp0p5"),
     "vs-er-pr": ("IHC(ER,PR)", "VS IHC", "mpp0p5"),
     "vs-ki67": ("IHC(KI-67)", "VS IHC", "mpp0p5"),
-    "ai-assistance": ("IHC(PD-L1)", "Cell Annotation", "WSI_Labeling_assistance"),
+}
+
+
+# A collection can have different representative fields per product.
+# Values are the registered slide suffix and the level-zero tile containing the center.
+FIELDS = {
+    "her2": ("668071caad19", 22, 37),
+    "er-pr": ("3f9662e5cbad", 26, 23),
+    "ki67": ("b3f3ccd5b307", 16, 39),
+    "vs-her2": ("668071caad19", 14, 40),
+    "vs-er-pr": ("277794dde9cf", 59, 58),
+    "vs-ki67": ("b3f3ccd5b307", 43, 24),
+    "he-breast": ("ad6cffb5461c", 18, 41),
+    "pd-stomach": ("a8b26ba867a5", 39, 50),
+    "he-stomach": ("7662f52606ed", 116, 13),
 }
 
 
@@ -29,9 +44,20 @@ def snapshot_root():
     return Path(settings.AI_RESULTS_DIR) / ".home-previews"
 
 
-def find_source(project):
+def snapshot_folder(name, *, writing=False):
+    # Keep the old field readable by running workers until they reload FIELDS.
+    base = snapshot_root() / name
+    if name in FIELDS:
+        suffix, x, y = FIELDS[name]
+        field = base / f"{suffix}-{x}-{y}"
+        if writing or (field / "index.json").is_file():
+            return field
+    return base
+
+
+def find_source(project, name=None):
     root = (Path(settings.UPLOAD_DIR) / project).resolve()
-    suffix = "__" + COVERS[project][0]
+    suffix = "__" + FIELDS.get(name, COVERS[project])[0]
     return next(
         (
             p
@@ -45,8 +71,6 @@ def find_source(project):
 
 
 def result_path(key, model, variant):
-    if model == "Cell Annotation":
-        return Path(settings.CELL_ANNOTATION_DIR) / key / (variant + ".json")
     return Path(settings.AI_RESULTS_DIR) / model / f"{key}_{model}_{variant}.json"
 
 
@@ -64,10 +88,10 @@ def comparison_image(pair_id: str, side: str) -> bytes | None:
     ):
         return None
     project, model, variant = EXAMPLES[name]
-    folder = snapshot_root() / name
+    folder = snapshot_folder(name)
     try:
         metadata = json.loads((folder / "index.json").read_bytes())
-        source = find_source(project)
+        source = find_source(project, name)
         if not source or identity(source) != metadata["source"]:
             return None
         key = slide_cache_key(str(source))

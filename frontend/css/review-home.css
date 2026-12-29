@@ -1,5 +1,5 @@
-.home-dashboard button, .home-dashboard select, .home-dashboard textarea { font: inherit; color: inherit; }
-.home-dashboard button { cursor: pointer; background: none; border: 0; }
+.home-main button, .home-main select, .home-main textarea { font: inherit; color: inherit; }
+.home-main button { cursor: pointer; background: none; border: 0; }
 .review-heading, .review-actions, .review-tabs, #review-products, .review-choices, .review-start {
     display: flex; align-items: center; gap: 10px;
 }
@@ -42,7 +42,7 @@
 .review-choices { flex-wrap: wrap; gap: 7px; }
 .review-choices button { font-size: 13px; font-weight: 600; padding: 7px 14px; border-radius: 20px; border: 1px solid #dee0eb; }
 .review-choices button[aria-pressed=true], .review-choices button:hover { background: #f0edff; border-color: #8878eb; color: #4c3eb9; }
-.review-start { margin-top: 20px; font-size: 13px; color: #656e84; gap: 16px; }
+.review-start { flex-wrap: wrap; margin-top: 20px; font-size: 13px; color: #656e84; gap: 16px; }
 .review-start a.review-primary { background: #19253f; border-color: #19253f; padding: 14px 20px; }
 .review-start a.review-primary:hover { background: #493bb0; }
 .comparison { overflow: hidden; border-radius: 14px; box-shadow: 0 12px 40px #19184312; border: 1px solid #e1e4ef; }
@@ -112,4 +112,28 @@
     .compare-line b { width: 34px; height: 34px; line-height: 31px; }
     #feedback-dialog { padding: 16px; }
     .review-actions button { padding: 10px 12px; }
+}
+#review-categories { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 0; }
+#review-categories button {
+    padding: 9px 17px; font-weight: 600; font-size: 14px; color: #4d5570; border-radius: 20px;
+}
+#review-categories button:hover { background: #f1eeff; }
+#review-categories button[aria-pressed=true] { color: white; background: #584acb; }
+#review-products[hidden], #review-picker[hidden] { display: none; }
+#review-picker { width: 100%; }
+@media(max-width: 720px) {
+    .review-tabs { flex-wrap: wrap; gap: 0; padding-bottom: 8px; }
+    #review-categories { gap: 2px; }
+    #review-categories button { padding: 8px 7px; font-size: 12px; }
+}
+.compare-legend {
+    display: flex; flex-wrap: wrap; gap: 9px 18px; list-style: none; padding: 14px 16px;
+    margin: 0; border-bottom: 1px solid #e1e4ef; color: #303955; font-size: 12px;
+}
+.compare-legend[hidden] { display: none; }
+.compare-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.compare-legend i { width: 11px; height: 11px; border-radius: 50%; box-shadow: inset 0 0 0 1px #16223d38; flex: none; }
+@media (max-width: 600px) {
+    .compare-legend { padding: 12px; gap: 8px 12px; }
+    .compare-caption button { flex-shrink: 0; }
 }

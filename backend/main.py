@@ -93,7 +93,7 @@ from app.rate_limit import RateLimitMiddleware
 from app.database import initialize_main_loop
 from app.postgres.database import connect_postgres, disconnect_postgres
 from app import cpu_layout  # CPU text — import text executor text, startup text affinity text
-from app.routers import slides, slide_media, annotation_storage, cell_annotation, projects, file_operations, tiles, ai, auth, users, admin_settings
+from app.routers import slides, slide_media, annotation_storage, cell_annotation, projects, file_operations, tiles, ai, auth, users, admin_settings, feedback
 from app import auto_ai
 from app import slide_store
 from app import tile_worker
@@ -229,6 +229,7 @@ app.add_middleware(RateLimitMiddleware)
 app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
 app.include_router(users.router, prefix="/api/users", tags=["users"])
 app.include_router(admin_settings.router, prefix="/api/admin", tags=["admin-settings"])
+app.include_router(feedback.router, prefix="/api", tags=["feedback"])
 app.include_router(projects.router, prefix="/api/slides", tags=["slide-projects"])
 app.include_router(file_operations.router, prefix="/api/slides", tags=["slide-files"])
 app.include_router(slides.router, prefix="/api/slides", tags=["slides"])

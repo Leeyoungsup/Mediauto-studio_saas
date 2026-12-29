@@ -5520,3 +5520,28 @@ body.annotation-page #right-panel > .ai-assistance-sidebar-status[hidden] { disp
     line-height: 1.5;
     overflow-wrap: anywhere;
 }
+
+body.role-viewer #right-panel .panel-group:first-child #precise-tab,
+body.role-viewer #right-panel .panel-group:first-child .ai-topic-btn { pointer-events: auto; }
+#precise-tab { padding: 12px; font-size: 12px; }
+#precise-status { color: var(--text-dim); margin: 8px 0; }
+#precise-opacity { width: 100%; margin: 8px 0; accent-color: #6655df; }
+#right-panel .results-group[hidden], #precise-maps[hidden], #precise-maps [hidden] { display: none; }
+#precise-result { padding: 10px 14px 6px; font-size: 12px; }
+#precise-empty, #precise-hint { font-size: 12px; line-height: 1.45; color: var(--text-dim); }
+#precise-empty { margin: 12px 16px; }
+#precise-hint { margin: 8px 0 12px; }
+.precise-tools, .precise-map, #precise-result label[for] { display: flex; align-items: center; justify-content: space-between; }
+.precise-tools { margin-bottom: 6px; color: var(--text-dim); }
+#precise-result button { border: 0; background: transparent; color: #5848c7; font-size: 12px; padding: 5px 8px; border-radius: 5px; cursor: pointer; }
+#precise-result button:hover { background: #e9e5ff; }
+#precise-result button:disabled { color: var(--text-dim); opacity: .6; cursor: default; }
+.precise-map { border-radius: 6px; }
+.precise-map:has(input:checked) { background: #f4f2ff; }
+.precise-map label { display: flex; align-items: center; gap: 8px; flex: 1; padding: 7px; cursor: pointer; }
+.precise-map input { accent-color: #6655df; }
+.precise-background { display: flex; align-items: center; gap: 8px; padding: 7px; color: var(--text-dim); }
+.precise-background i, .precise-map i { width: 11px; height: 11px; border-radius: 50%; box-shadow: inset 0 0 0 1px #0002; }
+#precise-percent { font-weight: 600; }
+#precise-legend { display: flex; justify-content: space-between; margin: 12px 0; padding-top: 12px;
+    background: linear-gradient(to right, #000080, blue 12.5%, cyan 37.5%, yellow 62.5%, red 87.5%, #800000) top / 100% 8px no-repeat; }

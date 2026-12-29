@@ -14,7 +14,7 @@
         })();
     </script>
     <link rel="stylesheet" href="css/shared-header.css?v=20261229-projects">
-    <link rel="stylesheet" href="css/style.css?v=20261229-projects">
+    <link rel="stylesheet" href="css/style.css?v=20261229-classes">
 </head>
 <body>
     <!-- ═══ text ═══ -->
@@ -384,12 +384,19 @@
                 <div class="ai-topic-bar" hidden>
                     <button class="ai-topic-btn" data-ai-topic="virtualstain" data-tab="vs-tab">VirtualStain</button>
                     <button class="ai-topic-btn" data-ai-topic="quanti">Quanti</button>
+                    <button class="ai-topic-btn" data-ai-topic="precise" data-tab="precise-tab" hidden>Precise</button>
                 </div>
 
                 <div class="tab-bar quanti-model-bar" hidden>
                     <button class="tab-btn" data-tab="hne-tab">Quanti HE</button>
                     <button class="tab-btn" data-tab="pd-tab">Quanti PD-L1</button>
                     <button class="tab-btn" data-tab="ihc-tab">Quanti IHC</button>
+                </div>
+
+                <div id="precise-tab" class="tab-content">
+                    <strong id="precise-title"></strong>
+                    <p id="precise-status" role="status"></p>
+                    <button class="action-btn primary" id="precise-start" hidden>Run segmentation</button>
                 </div>
 
                 <!-- VS IHC text -->
@@ -518,6 +525,24 @@
                     <span class="progress-text" id="progress-text"></span>
                 </div>
             </div>
+
+            <section class="panel-group" id="precise-maps" hidden aria-labelledby="precise-heading">
+                <div class="panel-header" id="precise-heading">Probability maps</div>
+                <div id="precise-result" hidden>
+                    <div class="precise-tools">
+                        <span id="precise-count" aria-live="polite"></span>
+                        <button type="button" id="precise-all">All classes</button>
+                        <button type="button" id="precise-clear">Clear</button>
+                    </div>
+                    <div id="precise-channels" role="group" aria-label="Heatmap classes"></div>
+                    <div class="precise-background"><i></i> Background (transparent)</div>
+                    <p id="precise-hint"></p>
+                    <div id="precise-legend"><span>0%</span><span>50%</span><span>100%</span></div>
+                    <label for="precise-opacity">Overlay opacity <output id="precise-percent">75%</output></label>
+                    <input type="range" id="precise-opacity" min="0" max="100" value="75">
+                </div>
+                <p id="precise-empty">Open an H&amp;E slide to review heatmaps.</p>
+            </section>
 
             <!-- Detection Results text -->
             <div class="panel-group results-group">
@@ -731,6 +756,6 @@
     </div>
 
     <script src="js/shared-header.js?v=20261229-products-nav"></script>
-    <script type="module" src="js/app.js?v=20261229-upload"></script>
+    <script type="module" src="js/app.js?v=20261229-classes"></script>
 </body>
 </html>

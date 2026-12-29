@@ -1,11 +1,14 @@
-import { buildCatalog } from './product-data.js?v=20261229-wsi';
+import { modelGuide } from './model-guide.js?v=20261229-scores';
+import { categories, reviewCatalog, collectionUrl } from './product-data.js?v=20261229-scores';
 import { esc } from './common-utils.js?v=20261204-folder-icon';
-import { loadProductCover } from './product-cover.js?v=20261229-review';
+import { exampleFor } from './review-comparison.js?v=20261229-scores';
+import { authFetch } from './project-session.js?v=20261229-catalog';
 
-function cardHtml({ family, title, shared, summary, review, datasets }) {
+function cardHtml(card) {
+    const { family, title, shared, summary, review, datasets } = card;
     const links = datasets.map(({ path, label, project }) => {
         const count = project.slide_count ?? 0;
-        return `<a href="/ai?path=${encodeURIComponent(path)}">
+        return `<a href="${collectionUrl(card, path)}">
             <strong>${label ? esc(label) : 'Open viewer'}</strong>
             <span>${esc(count)} slide${count === 1 ? '' : 's'}</span><b aria-hidden="true">→</b>
         </a>`;
@@ -14,8 +17,9 @@ function cardHtml({ family, title, shared, summary, review, datasets }) {
         const note = project.info?.description;
         return note ? `<p>${label ? esc(label) + ' · ' : ''}${esc(note)}</p>` : '';
     }).join('') : '';
-    const fields = review ? (shared ? datasets.slice(-1) : datasets).map(({ path, label }) =>
-        `<div class="product-field"><img data-cover="${esc(path)}" alt="${esc(label)} tissue" hidden><small>${esc(label)}</small></div>`).join('') : '';
+    const previews = shared ? datasets.slice(-1) : datasets;
+    const fields = review ? previews.map(({ path, label }) =>
+        `<div class="product-field"><img data-cover="${esc(exampleFor(card, path)[0])}" alt="${esc(label)} tissue" hidden><small>${esc(label)}</small></div>`).join('') : '';
     return `<article class="product-card">
         <div class="product-cover">${fields}<span>${esc(family)}</span></div>
         <div class="product-copy">
@@ -23,6 +27,7 @@ function cardHtml({ family, title, shared, summary, review, datasets }) {
             <p>${esc(summary)}</p>
             ${review ? `<p class="product-review"><strong>Review focus</strong> ${esc(review)}</p>` : ''}
             ${notes}
+            ${modelGuide(card)}
         </div>
         <div class="product-links">${links}</div>
     </article>`;
@@ -34,7 +39,7 @@ export function createCatalog() {
     const catalog = document.getElementById('product-catalog');
     const management = document.getElementById('project-management');
     const toggle = document.getElementById('product-toggle');
-    let selected = 'All';
+    let selected = 'Quanti';
     let cards = [];
     toggle.addEventListener('click', () => {
         catalog.hidden = !catalog.hidden;
@@ -43,18 +48,23 @@ export function createCatalog() {
     });
 
     function render() {
-        const families = ['All', ...new Set(cards.map(card => card.family))];
-        if (!families.includes(selected)) selected = 'All';
-        filters.innerHTML = families.map(name =>
+        filters.innerHTML = categories.map(name =>
             `<button aria-pressed="${name === selected}">${esc(name)}</button>`).join('');
-        grid.innerHTML = cards.filter(card => selected === 'All' || card.family === selected)
-            .map(cardHtml).join('') || '<p>No AI products available.</p>';
+        grid.innerHTML = cards.filter(card => card.category === selected)
+            .map(cardHtml).join('') || `<p>No products are registered in ${esc(selected)} yet.</p>`;
         grid.querySelectorAll('img[data-cover]').forEach(async img => {
-            const url = await loadProductCover(img.dataset.cover);
-            if (url) {
-                img.src = url;
-                img.hidden = false;
-            } else {
+            try {
+                const response = await authFetch('/slides/review-snapshot/' + img.dataset.cover + '-detail/before');
+                if (!response?.ok) throw Error('Unavailable preview');
+                const url = URL.createObjectURL(await response.blob());
+                try {
+                    img.src = url;
+                    await img.decode();
+                    img.hidden = false;
+                } finally {
+                    URL.revokeObjectURL(url);
+                }
+            } catch {
                 img.nextElementSibling.textContent += ' · Preview unavailable';
             }
         });
@@ -66,7 +76,9 @@ export function createCatalog() {
         filters.querySelector('[aria-pressed="true"]').focus();
     });
     return projects => {
-        cards = buildCatalog(projects);
+        const initial = !cards.length;
+        cards = reviewCatalog(projects);
+        if (initial) selected = cards[0]?.category || categories[0];
         render();
     };
 }

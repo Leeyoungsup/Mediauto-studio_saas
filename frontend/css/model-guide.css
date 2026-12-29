@@ -1,0 +1,22 @@
+.model-guide { display: grid; gap: 7px; margin: 14px 0; }
+.model-guide details { border: 1px solid #dfe1f4; border-radius: 10px; background: #f7f8ff; }
+.model-guide summary {
+    display: grid; gap: 3px; position: relative; padding: 12px 36px 12px 14px; cursor: pointer;
+    color: #28334c; font-size: 13px; line-height: 1.45; list-style: none; border-radius: 10px;
+}
+.model-guide summary::-webkit-details-marker { display: none; }
+.model-guide summary strong { color: #4b419f; font-size: 13px; }
+.model-guide summary::after {
+    content: ''; position: absolute; right: 16px; top: 16px; width: 7px; height: 7px;
+    border: solid #6355bd; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+}
+.model-guide details[open] summary::after { transform: translateY(3px) rotate(225deg); }
+.model-guide summary:hover { background: #efefff; }
+.model-guide summary:focus-visible { outline: 2px solid #6253ce; outline-offset: 2px; }
+.model-guide .guide-body { padding: 0 14px 13px; }
+.model-guide .guide-body p { margin: 0; font-size: 13px; line-height: 1.55; color: #3d465c; }
+.model-guide .guide-body p + p { margin-top: 10px; }
+.model-guide .guide-body .guide-example { padding: 9px 11px; background: white; border-radius: 7px; }
+.model-guide .guide-example b { display: block; color: #5143a1; font-size: 12px; }
+.model-guide .guide-body .guide-note { color: #58617a; font-size: 12px; }
+.product-copy .model-guide { margin-bottom: 0; }

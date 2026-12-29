@@ -895,6 +895,18 @@ export const api = {
     },
 
 
+    async getPreciseHe(slideId, signal, channel = 'All tumor') {
+        const res = await _authFetch(`${API_BASE}/ai/precise-he/${encodeURIComponent(slideId)}?channel=${encodeURIComponent(channel)}`, { signal });
+        return _jsonOrThrow(res, 'Precise HE');
+    },
+
+    async startPreciseHe(slideId) {
+        const form = new FormData();
+        form.append('slide_id', slideId);
+        const res = await _authFetch(`${API_BASE}/ai/precise-he`, { method: 'POST', body: form });
+        return _jsonOrThrow(res, 'Precise HE start');
+    },
+
     /**   */
     async loadAnnotationClasses(path) {
         const res = await _authFetch(`${API_BASE}/slides/annotation-classes?path=${encodeURIComponent(path || '')}`);

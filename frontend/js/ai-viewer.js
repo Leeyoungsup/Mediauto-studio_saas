@@ -2,6 +2,10 @@ import { TileViewer } from './tile-viewer.js?v=20260914-02';
 import { VIEWER_CAPABILITIES, applyViewerCapabilities } from './viewer-capabilities.js?v=20260526-01';
 
 export class AiViewer extends TileViewer {
+    _renderDetectionOverlay() {
+        if (!this.preciseActive) super._renderDetectionOverlay();
+    }
+
     constructor(canvas, overlayCanvas) {
         super(canvas, overlayCanvas);
         // Heatmap is explicitly enabled from Detection Results. Detailed

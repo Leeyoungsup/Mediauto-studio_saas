@@ -12,11 +12,13 @@ import { runPdL1Comparison } from './pd-l1-comparison.js';
  * Handles project selection, slide browsing, annotation tools, and AI analysis workflows.
  */
 
-import { api } from './api.js?v=20261217-confidence-preferences';
-import { AiViewer } from './ai-viewer.js?v=20260914-02';
+import { api } from './api.js?v=20261229-heatmaps';
+import { syncPrecisePanel } from './precise-panel.js?v=20261229-classes';
+import { AiViewer } from './ai-viewer.js?v=20261229-heatmaps';
 import { showVisualization } from './visualization.js?v=20261229-stomach-cps';
 import { $, createFolderIcon, esc as _esc, normalizeUserRole as _normalizeUserRole } from './common-utils.js?v=20261204-folder-icon';
 
+let preferPrecise = new URLSearchParams(location.search).get('product') === 'precise';
 const confidencePreferences = createDetectionConfidencePreferences(
     preferences => api.saveUserPreferences(preferences, { keepalive: true }),
     error => setStatus(`Confidence settings could not be saved: ${error.message}`),
@@ -285,6 +287,10 @@ const $aiTopicBar = document.querySelector('.ai-analysis-group .ai-topic-bar');
 const $aiDefaultEmpty = document.querySelector('#ai-default-empty');
 
 function _setActiveAiContent(str_tab_id) {
+    const precise = str_tab_id === 'precise-tab';
+    document.querySelector('#right-panel .results-group').hidden = precise;
+    document.getElementById('precise-maps').hidden = !precise;
+    syncPrecisePanel(api, viewer, precise ? currentSlideId : null, _canEditAiDetections());
     document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
     if (str_tab_id) document.getElementById(str_tab_id)?.classList.add('active');
 }
@@ -316,6 +322,7 @@ function _setActiveAiTopic(str_topic, str_tab_id = '') {
 document.querySelectorAll('.ai-topic-btn').forEach(btn => {
     btn.addEventListener('click', () => {
         if (btn.disabled || btn.hidden) return;
+        preferPrecise = btn.dataset.aiTopic === 'precise';
         _setActiveAiTopic(btn.dataset.aiTopic || 'virtualstain', btn.dataset.tab || '');
     });
 });
@@ -328,6 +335,10 @@ document.querySelectorAll('.quanti-model-bar .tab-btn').forEach(btn => {
 });
 
 const AI_MODEL_HELP = {
+    'precise-tab': {
+        title: 'Precise HE · Probability heatmap',
+        body: 'All tumor adds the probabilities of the three tumor classes. Check multiple maps to blend class colors by probability. Selecting a tumor subtype replaces All tumor. Use Only for a single probability heatmap. Set opacity to zero for the original slide.',
+    },
     'hne-tab': {
         title: 'Quanti HE - H&E Cell Detection',
         body: 'Detects and classifies cells on H&E slides. Breast analysis also reports a calibration-required AI-estimated stromal TIL score using lymphocyte/plasma-cell area over tumor-associated stroma, with a 500 µm local sTIL heatmap. It is a research metric, not a clinical ground-truth score.',
@@ -637,6 +648,11 @@ function _renderProjectDefaultAi() {
     }
 
     const visibleTabs = new Set();
+    const organ = new Map([['HnE(BR)', 'Breast'], ['HnE(ST)', 'Stomach']]).get(projectName);
+    if (organ) {
+        visibleTabs.add('precise-tab');
+        document.getElementById('precise-title').textContent = 'Precise ' + organ + ' HE';
+    }
     for (const [name, model] of Object.entries(DEFAULT_AI_TISSUE_MODELS)) {
         const radios = [...document.querySelectorAll(`.ai-analysis-group input[name="${name}"]`)];
         const allowed = radios.filter(input => {
@@ -678,7 +694,8 @@ function _renderProjectDefaultAi() {
     $aiTopicBar.hidden = visibleTabs.size === 0;
     $aiHelpIcon.hidden = $aiTopicBar.hidden;
     $aiDefaultEmpty.hidden = !$aiTopicBar.hidden;
-    const nextTopic = topics.find(topic => !topic.hidden && topic.classList.contains('active'))
+    const nextTopic = (preferPrecise && topics.find(topic => !topic.hidden && topic.dataset.aiTopic === 'precise'))
+        || topics.find(topic => !topic.hidden && topic.classList.contains('active'))
         || topics.find(topic => !topic.hidden);
     _setActiveAiTopic(nextTopic?.dataset.aiTopic || '', nextTopic?.dataset.tab);
 }
@@ -719,6 +736,7 @@ function _applyViewerRoleRestrictions() {
     document.querySelectorAll(
         '#right-panel .panel-group:first-child input, #right-panel .panel-group:first-child button'
     ).forEach(el => {
+        if (el.matches('.ai-topic-btn')) return;
         el.disabled = true;
         if (!el.title) el.title = 'Viewer role cannot use AI analysis features.';
     });
@@ -2858,7 +2876,7 @@ function _enableActiveSlideControls() {
         input.disabled = false;
     });
     _renderProjectDefaultAi();
-    viewer.canEditDetectionResults = _canEditAiDetections();
+    viewer.canEditDetectionResults = !viewer.preciseActive && _canEditAiDetections();
     if (_isViewerRole()) _applyViewerRoleRestrictions();
     if (_isLabelerRole()) _applyLabelerRoleRestrictions();
 }
@@ -3839,7 +3857,7 @@ function buildResultList(result) {
 
     const totalCb = document.createElement('input');
     totalCb.type = 'checkbox';
-    const visibleClassEntries = Object.keys(result.class_names).filter(id => Object.hasOwn(viewer.classVisibility, id));
+    const visibleClassEntries = Object.keys(result.class_names);
     const bool_all_visible = visibleClassEntries.every(id => viewer.classVisibility[parseInt(id)] !== false);
     const bool_none_visible = visibleClassEntries.every(id => viewer.classVisibility[parseInt(id)] === false);
     totalCb.checked = bool_all_visible;
@@ -3875,7 +3893,6 @@ function buildResultList(result) {
     for (const [idStr, name] of Object.entries(result.class_names)) {
         const id = parseInt(idStr);
         const count = counts[id] || 0;
-        if (count === 0 && !Object.hasOwn(viewer.classVisibility, id)) continue;
 
         const color = (_lastDetectionResult.class_colors && _lastDetectionResult.class_colors[idStr])
                       || CLASS_COLORS[id] || '#fff';

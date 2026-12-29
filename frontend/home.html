@@ -7,17 +7,19 @@
     <link rel="icon" href="assets/app_icon.ico">
     <link rel="stylesheet" href="css/shared-header.css?v=20261229-projects">
     <link rel="stylesheet" href="css/home.css?v=20261229-products-nav">
-    <link rel="stylesheet" href="css/review-home.css?v=20261229-compare">
+    <link rel="stylesheet" href="css/review-home.css?v=20261229-header">
+    <link rel="stylesheet" href="css/model-guide.css?v=20261229-scores">
 </head>
 <body class="home-dashboard">
     <div id="shared-header-root"></div>
     <main class="home-main">
         <section class="review-showcase" aria-label="Choose a product to review">
             <div class="review-tabs">
-                <div id="review-products" role="group" aria-label="AI products"></div>
-                <select id="review-picker" aria-label="Select AI product"></select>
+                <div id="review-categories" role="group" aria-label="Product category"></div>
                 <a href="/project" class="section-link">All products →</a>
             </div>
+            <div id="review-products" role="group" aria-label="AI products"></div>
+            <select id="review-picker" aria-label="Select AI product"></select>
             <div id="review-feature" aria-live="polite">Loading products…</div>
         </section>
         <aside class="review-heading">
@@ -27,7 +29,7 @@
             </div>
             <div class="review-actions">
                 <button type="button" id="quick-upload" hidden>Upload slide</button>
-                <button type="button" id="open-feedback" class="review-primary">Share feedback ↗</button>
+                <button type="button" id="open-feedback" class="review-primary">Share feedback</button>
             </div>
         </aside>
         <details class="home-section review-stats">
@@ -48,11 +50,11 @@
                     <textarea id="feedback-note" rows="5" maxlength="1000" required placeholder="What did you try? What did you expect, and what happened? Include the model and confidence setting if relevant."></textarea>
                 </label>
                 <p>Leave out patient identifiers, slide filenames and passwords.</p>
-                <p>Review the draft in your email app before sending it to <strong>yslee@urbancorp.co.kr</strong>.</p>
+                <p>Administrators can see your name, login ID and feedback.</p>
                 <div id="feedback-status" role="status"></div>
                 <div class="review-actions">
                     <button type="button" id="copy-feedback">Copy feedback</button>
-                    <button class="review-primary" type="submit">Open email draft</button>
+                    <button id="submit-feedback" class="review-primary" type="submit">Submit feedback</button>
                 </div>
             </form>
         </dialog>
@@ -65,6 +67,6 @@
     </footer>
 
     <script src="js/shared-header.js?v=20261229-products-nav"></script>
-    <script type="module" src="js/home.js?v=20261229-snapshots"></script>
+    <script type="module" src="js/home.js?v=20261229-feedback"></script>
 </body>
 </html>

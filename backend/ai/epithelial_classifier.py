@@ -24,6 +24,7 @@ from tqdm import tqdm
 import openslide
 import cv2
 import warnings
+from app.ai_pipelines.blending import create_gaussian_weight_mask
 from app.openslide_utils import open_slide_silently
 from app.tile_generator import render_pyramid_thumbnail
 warnings.filterwarnings('ignore')
@@ -44,24 +45,6 @@ except ImportError:
 # ============================================================================
 # Utility Functions (from notebook)
 # ============================================================================
-
-def create_gaussian_weight_mask(size, sigma=0.25):
-    """
-    Create a 2D Gaussian weight mask for smooth blending.
-    Center has higher weight, edges have lower weight.
-    """
-    x = np.linspace(-1, 1, size)
-    y = np.linspace(-1, 1, size)
-    xx, yy = np.meshgrid(x, y)
-
-    # Gaussian distribution
-    gaussian = np.exp(-(xx**2 + yy**2) / (2 * sigma**2))
-
-    # Normalize to [0, 1]
-    gaussian = (gaussian - gaussian.min()) / (gaussian.max() - gaussian.min())
-
-    return gaussian.astype(np.float32)
-
 
 def get_wsi_mpp(slide):
     """Get MPP (microns per pixel) from WSI metadata."""

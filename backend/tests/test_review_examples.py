@@ -16,6 +16,7 @@ def test_comparison_requires_login_and_current_slide_and_result(tmp_path, monkey
     source.parent.mkdir()
     source.write_bytes(b"original")
     key = slide_cache_key(str(source))
+    monkeypatch.delitem(snapshots.FIELDS, "her2")
     monkeypatch.setitem(snapshots.COVERS, "IHC(HER2)", (key[-12:], "0_0.jpeg", ""))
     result = snapshots.result_path(key, "Quanti IHC", "HER2")
     result.parent.mkdir(parents=True)
@@ -57,3 +58,17 @@ def test_comparison_requires_login_and_current_slide_and_result(tmp_path, monkey
     assert client.get(url).status_code == 200
     source.unlink()
     assert client.get(url).status_code == 404
+
+
+def test_field_change_keeps_previous_preview_until_reload(tmp_path, monkeypatch):
+    monkeypatch.setattr(snapshots.settings, "AI_RESULTS_DIR", str(tmp_path))
+    name = "he-breast"
+    previous = snapshots.snapshot_root() / name
+    assert snapshots.snapshot_folder(name) == previous
+    selected = snapshots.snapshot_folder(name, writing=True)
+    assert selected.parent == previous
+    selected.mkdir(parents=True)
+    (selected / "index.json").write_text("{}")
+    assert snapshots.snapshot_folder(name) == selected
+    monkeypatch.setitem(snapshots.FIELDS, name, ("other", 10, 20))
+    assert snapshots.snapshot_folder(name) == previous

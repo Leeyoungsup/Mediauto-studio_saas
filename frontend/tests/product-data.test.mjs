@@ -41,3 +41,23 @@ test('marker collections are shared with Virtual Stain only when configured', ()
     info.project_ai_enabled = false;
     assert.equal(buildCatalog(projects).length, 1);
 });
+
+test('Precise shares only H&E collections and keeps its own viewer and snapshots', async () => {
+    const { categories, reviewCatalog, collectionUrl } = await import('../js/product-data.js');
+    assert.deepEqual(categories, ['Quanti', 'Research', 'Precise', 'Dx']);
+    const projects = ['HnE(BR)', 'HnE(ST)', 'IHC(HER2)', 'Dicom'].map(path => ({path}));
+    projects[2].info = {project_ai_enabled:true, project_ai_tasks:[{model:'VS IHC'}]};
+    const catalog = reviewCatalog(projects);
+    assert.deepEqual(reviewCatalog([{path:'leica_pd-l1_st_mqkbqqym'}]), []);
+    assert.ok(!catalog.some(card => card.annotation));
+    const precise = catalog.filter(c => c.category === 'Precise');
+    assert.deepEqual(precise.map(c => c.title), ['Precise Stomach HE', 'Precise Breast HE']);
+    for (const [index, path] of ['HnE(ST)', 'HnE(BR)'].entries()) {
+        const card = precise[index];
+        assert.deepEqual(card.datasets.map(d => d.path), [path]);
+        assert.equal(collectionUrl(card, path), '/ai?path=' + path + '&product=precise');
+        assert.equal(collectionUrl({}, path), '/ai?path=' + path);
+    }
+    assert.equal(catalog.find(c => c.family === 'Virtual Stain').category, 'Research');
+    assert.equal(reviewCatalog([{path:'HnE(ST)'}]).filter(c => c.precise).length, 1);
+});

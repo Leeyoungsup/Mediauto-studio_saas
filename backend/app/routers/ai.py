@@ -16,8 +16,10 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from fastapi.responses import FileResponse, Response
 
 from app.audit import get_client_ip, log_audit_event
-from app.auth import get_current_user, get_media_user, require_not_viewer
+from app.auth import get_current_user, get_media_user, require_not_viewer, require_role
 from app.config import settings
+from app.ai_pipelines import precise_he
+from app.models import UserRole
 from app.cpu_layout import ai_executor, ai_result_executor, viewer_executor
 from app.runtime_settings import get_pdl1_cps_colors
 from app.slide_identity import slide_cache_key
@@ -121,6 +123,54 @@ async def _log_ai_analyze(
 
 
 # ═══ API text ═══
+
+def _precise_source(slide_id):
+    info = slide_manager.get(slide_id)
+    if not info:
+        raise HTTPException(404, "Slide is not open")
+    organ = precise_he.organ_for(info.file_path)
+    if not organ:
+        raise HTTPException(400, "Select a breast or stomach H&E collection")
+    return info.file_path, organ
+
+
+@media_router.get("/precise-he/{slide_id}")
+async def get_precise_he(slide_id: str, response: Response, channel: str = "All tumor"):
+    source, organ = _precise_source(slide_id)
+    response.headers["Cache-Control"] = "private, no-store"
+    data = await asyncio.to_thread(precise_he.cached, source, organ)
+    if not data:
+        return {"available": False, "organ": organ}
+    maps = data["heatmaps"]
+    if channel not in maps:
+        raise HTTPException(400, "Unknown heatmap channel")
+    return {
+        "organ": organ, "channels": list(maps), "channel": channel,
+        "heatmap_b64": maps[channel], "downsample": data["downsample"],
+    }
+
+
+@router.post("/precise-he")
+async def start_precise_he(
+    request: Request, slide_id: str = Form(...),
+    user: dict = Depends(require_role(UserRole.ADMIN, UserRole.DOCTOR)),
+):
+    source, organ = _precise_source(slide_id)
+    task_id = uuid.uuid4().hex[:12]
+    filename = Path(source).name
+    with _tasks_lock:
+        for key, task in _tasks.items():
+            if task.get("precise_slide") == slide_id and task["status"] in ("queued", "running"):
+                return {"task_id": key, "status": task["status"]}
+        _tasks[task_id] = {
+            "status": "queued", "progress": 0, "result": None, "error": None,
+            "status_msg": "", "slide_filename": filename, "precise_slide": slide_id,
+            "model": precise_he.MODEL, "variant": organ,
+        }
+    _submit_ai_job(precise_he.run, task_id, source, organ)
+    await _log_ai_analyze(request, user, precise_he.MODEL, organ, slide_id, filename, task_id)
+    return {"task_id": task_id, "status": "queued"}
+
 
 @router.post("/detect")
 async def start_detection(

@@ -6,7 +6,7 @@
     <title>MeDIAuto AI - Admin</title>
     <link rel="icon" href="assets/app_icon.ico">
     <link rel="stylesheet" href="css/shared-header.css?v=20261229-projects">
-    <link rel="stylesheet" href="css/admin.css?v=20261217-pdl1-settings">
+    <link rel="stylesheet" href="css/admin.css?v=20261229-feedback">
 </head>
 <body>
     <div id="shared-header-root"></div>
@@ -35,6 +35,7 @@
         <button class="admin-tab" data-tab="users-panel">Users</button>
         <button class="admin-tab" data-tab="create-panel">Create User</button>
         <button class="admin-tab" data-tab="activity-panel">Activity</button>
+        <button class="admin-tab" data-tab="feedback-panel">Feedback</button>
         <button class="admin-tab" data-tab="settings-panel">Settings</button>
     </nav>
 
@@ -175,6 +176,19 @@
             </div>
         </section>
 
+        <section id="feedback-panel" class="admin-panel">
+            <div class="panel-toolbar">
+                <h2>Product feedback</h2>
+                <button id="feedback-refresh" class="admin-btn-secondary">Refresh</button>
+            </div>
+            <div id="feedback-list" aria-live="polite"></div>
+            <div class="pager">
+                <button id="feedback-prev" class="admin-btn-secondary" disabled>Previous</button>
+                <span id="feedback-page"></span>
+                <button id="feedback-next" class="admin-btn-secondary" disabled>Next</button>
+            </div>
+        </section>
+
         <section id="settings-panel" class="admin-panel">
             <div class="panel-toolbar">
                 <h2>System Settings</h2>
@@ -294,6 +308,6 @@
     </dialog>
 
     <script src="js/shared-header.js?v=20261229-products-nav"></script>
-    <script src="js/admin.js?v=20261229-products-nav"></script>
+    <script src="js/admin.js?v=20261229-feedback"></script>
 </body>
 </html>

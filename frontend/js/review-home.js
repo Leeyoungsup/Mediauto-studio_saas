@@ -1,14 +1,18 @@
-import { buildCatalog } from './product-data.js?v=20261229-wsi';
-import { mountComparison } from './review-comparison.js?v=20261229-snapshots';
+import { authFetch } from './project-session.js?v=20261229-catalog';
+import { modelGuide } from './model-guide.js?v=20261229-scores';
+import { categories, reviewCatalog, collectionUrl } from './product-data.js?v=20261229-scores';
+import { mountComparison } from './review-comparison.js?v=20261229-scores';
 import { esc } from './common-utils.js?v=20261204-folder-icon';
 
 const byId = id => document.getElementById(id);
+const groups = byId('review-categories');
 const tabs = byId('review-products');
 const feature = byId('review-feature');
 const dialog = byId('feedback-dialog');
 const product = byId('feedback-product');
 const note = byId('feedback-note');
 const status = byId('feedback-status');
+let catalog = [];
 let cards = [];
 const picker = byId('review-picker');
 picker.addEventListener('change', () => selectProduct(picker.selectedIndex));
@@ -23,16 +27,15 @@ function selectDataset(card, index) {
     const count = Number(project.slide_count || 0);
     const choices = card.datasets.map((dataset, i) =>
         `<button data-choice="${i}" aria-pressed="${i === index}">${esc(dataset.label || 'Slides')}</button>`).join('');
-    const action = card.annotation
-        ? '<a href="/cell-annotation" class="review-primary">Open cell annotation →</a>'
-        : `<a href="/ai?path=${encodeURIComponent(path)}" class="review-primary">Open collection →</a>
+    const action = `<a href="${collectionUrl(card, path)}" class="review-primary">Open collection →</a>
            <span>${count} slide${count === 1 ? '' : 's'}</span>`;
     feature.innerHTML = `<div class="review-copy">
-        <div class="review-kicker">Pathology AI · Interactive review</div>
+        <div class="review-kicker">${esc(card.category)} · Interactive review</div>
         <h1>${esc(card.title)}</h1>
         <p>${esc(card.summary)}</p>
         ${card.review ? `<p class="focus-note"><strong>Review focus</strong> ${esc(card.review)}</p>` : ''}
         ${card.datasets.length > 1 ? `<div class="review-choices" role="group" aria-label="Slide collection">${choices}</div>` : ''}
+        ${modelGuide(card, path)}
         <div class="review-start">${action}</div>
     </div>
     <div class="comparison">No comparison available for this project.</div>`;
@@ -51,16 +54,10 @@ function selectProduct(index, dataset = 0) {
     selectDataset(cards[index], dataset);
 }
 
-export function showReviewProducts(projects) {
-    cards = buildCatalog(projects);
-    if (cards.length) {
-        cards.push({
-            title: 'AI-assisted labeling', annotation: true,
-            summary: 'Compare the original tissue with suggested cell labels before opening the annotation workspace.',
-            review: 'Look for missed cells, duplicate labels and classifications that need correction.',
-            datasets: [{ path: '', project: {} }],
-        });
-    }
+function showCategory(category) {
+    groups.querySelectorAll('button').forEach(btn => btn.setAttribute('aria-pressed', btn.textContent === category));
+    cards = catalog.filter(card => card.category === category);
+    tabs.hidden = picker.hidden = cards.length < 2;
     picker.innerHTML = cards.map(card => `<option>${esc(card.title)}</option>`).join('');
     picker.disabled = !cards.length;
     tabs.innerHTML = cards.map(card => `<button>${esc(card.title)}</button>`).join('');
@@ -68,7 +65,7 @@ export function showReviewProducts(projects) {
         button.addEventListener('click', () => selectProduct(index));
     });
     if (!cards.length) {
-        feature.textContent = 'No AI products are available yet.';
+        feature.textContent = 'No products are registered in ' + category + ' yet.';
         return;
     }
     const saved = cards.findIndex(card => card.title === selection.product);
@@ -77,9 +74,17 @@ export function showReviewProducts(projects) {
     selectProduct(index, Math.max(0, dataset));
 }
 
+export function showReviewProducts(projects) {
+    catalog = reviewCatalog(projects);
+    groups.innerHTML = categories.map(category => `<button>${category}</button>`).join('');
+    groups.querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => showCategory(btn.textContent)));
+    const saved = catalog.find(card => card.title === selection.product);
+    showCategory(saved?.category || catalog[0]?.category || categories[0]);
+}
+
 byId('open-feedback').addEventListener('click', () => {
     if (!note.value) {
-        product.innerHTML = '<option>Platform</option>' + cards.map(card => `<option>${esc(card.title)}</option>`).join('');
+        product.innerHTML = '<option>Platform</option>' + catalog.map(card => `<option>${esc(card.title)}</option>`).join('');
         product.value = cards.length ? selection.product : 'Platform';
     }
     status.textContent = '';
@@ -92,12 +97,37 @@ function draft() {
     return { subject, body: note.value.trim() };
 }
 
-byId('feedback-form').addEventListener('submit', event => {
+const submit = byId('submit-feedback');
+const topic = byId('feedback-topic');
+dialog.addEventListener('cancel', event => {
+    if (submit.disabled) event.preventDefault();
+});
+byId('feedback-form').addEventListener('submit', async event => {
     event.preventDefault();
-    const { subject, body } = draft();
-    if (!body) return note.focus();
-    location.href = `mailto:yslee@urbancorp.co.kr?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-    status.textContent = 'If your email app did not open, copy your feedback instead.';
+    if (submit.disabled) return;
+    const message = note.value.trim();
+    if (!message) {
+        status.textContent = 'Enter your feedback before submitting.';
+        return note.focus();
+    }
+    const controls = [product, topic, note, submit, byId('close-feedback'), byId('copy-feedback')];
+    controls.forEach(control => { control.disabled = true; });
+    status.textContent = 'Submitting…';
+    try {
+        const response = await authFetch('/feedback', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ product: product.value, topic: topic.value, message }),
+            signal: AbortSignal.timeout(20000),
+        });
+        if (response?.status !== 201) throw new Error('Submission failed');
+        note.value = '';
+        status.textContent = 'Thank you. Your feedback was submitted to the administrators.';
+    } catch {
+        status.textContent = 'Could not confirm submission. Your text is still here. Please try again.';
+    } finally {
+        controls.forEach(control => { control.disabled = false; });
+    }
 });
 byId('copy-feedback').addEventListener('click', async () => {
     const { subject, body } = draft();

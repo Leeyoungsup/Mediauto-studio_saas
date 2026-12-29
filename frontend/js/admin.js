@@ -164,6 +164,7 @@ document.querySelectorAll('.admin-tab').forEach(tab => {
         if (tab.dataset.tab === 'pending-panel') loadPending();
         if (tab.dataset.tab === 'users-panel') loadUsers();
         if (tab.dataset.tab === 'activity-panel') loadActivity();
+        if (tab.dataset.tab === 'feedback-panel') loadFeedback();
         if (tab.dataset.tab === 'settings-panel') loadSettings();
     });
 });
@@ -923,3 +924,43 @@ document.getElementById('setting-ai-worker')?.addEventListener('change', saveWor
 document.getElementById('setting-tile-worker')?.addEventListener('change', saveWorkerSettings);
 
 loadPending();
+
+const feedbackList = document.getElementById('feedback-list');
+const feedbackPrev = document.getElementById('feedback-prev');
+const feedbackNext = document.getElementById('feedback-next');
+const feedbackRefresh = document.getElementById('feedback-refresh');
+let feedbackPage = 0;
+
+async function loadFeedback(page = 0) {
+    if (feedbackRefresh.disabled) return;
+    feedbackRefresh.disabled = feedbackPrev.disabled = feedbackNext.disabled = true;
+    feedbackList.textContent = 'Loading feedback…';
+    const pageLabel = document.getElementById('feedback-page');
+    pageLabel.textContent = '';
+    try {
+        const data = await apiGet(`/admin/feedback?skip=${page * PAGE_LIMIT}&limit=${PAGE_LIMIT}`);
+        if (!data) return;
+        feedbackList.innerHTML = data.items.map(item => `
+            <article class="feedback-entry">
+                <header>
+                    <h3>${esc(item.product)}</h3>
+                    <span>${esc(item.topic)}</span>
+                    <time datetime="${esc(item.created_at)}">${esc(new Date(item.created_at).toLocaleString())}</time>
+                </header>
+                <p>${esc(item.message)}</p>
+                <footer>${esc(item.name)} · ${esc(item.login)}</footer>
+            </article>`).join('') || 'No feedback yet.';
+        feedbackPage = page;
+        pageLabel.textContent = `Page ${page + 1}`;
+        feedbackPrev.disabled = page === 0;
+        feedbackNext.disabled = !data.has_more;
+    } catch {
+        feedbackList.textContent = 'Could not load feedback. Select Refresh to try again.';
+    } finally {
+        feedbackRefresh.disabled = false;
+    }
+}
+
+feedbackPrev.addEventListener('click', () => loadFeedback(feedbackPage - 1));
+feedbackNext.addEventListener('click', () => loadFeedback(feedbackPage + 1));
+feedbackRefresh.addEventListener('click', () => loadFeedback());

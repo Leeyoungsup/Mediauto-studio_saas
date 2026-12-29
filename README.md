@@ -399,7 +399,7 @@ Windows에서는 `start.bat`를 실행한다. 기본 주소는 `http://localhost
 
 ### 홈 비교 이미지 준비
 
-`backend/scripts/build_review_snapshots.py`가 서버에 등록된 슬라이드의 원본 타일과 해당 슬라이드에 저장된 검출 결과, 가상염색 타일 또는 라벨링 제안을 읽습니다. 홈은 미리 만든 WebP만 인증 후 요청합니다. 미리보기는 `AI_RESULTS_DIR/.home-previews/`에 저장되며 공개 정적 파일에 포함하지 않습니다.
+`backend/scripts/build_review_snapshots.py`가 서버에 등록된 슬라이드의 원본 타일과 해당 슬라이드에 저장된 검출 결과, Precise 확률 히트맵, 가상염색 타일을 읽습니다. 홈은 미리 만든 WebP만 인증 후 요청합니다. 미리보기는 `AI_RESULTS_DIR/.home-previews/`에 저장되며 공개 정적 파일에 포함하지 않습니다.
 
 백엔드 환경에서 PostgreSQL 설정과 데이터 경로를 불러온 뒤 실행합니다. 렌더링에는 Node.js, playwright-core와 Chrome이 필요합니다. 기본 브라우저 경로는 `/usr/bin/google-chrome`이며 `CHROME_BIN`으로 지정할 수 있습니다.
 
@@ -407,7 +407,21 @@ Windows에서는 `start.bat`를 실행한다. 기본 주소는 `http://localhost
 cd backend
 npm install --prefix "$HOME/.local/share/mediauto-preview" playwright-core@1.66.1
 export NODE_PATH="$HOME/.local/share/mediauto-preview/node_modules"
+python scripts/prepare_precise.py
 python scripts/build_review_snapshots.py
 ```
 
-특정 결과만 다시 준비할 때는 `python scripts/build_review_snapshots.py pd-stomach pd-kp`처럼 항목을 지정합니다. 항목별 프로젝트와 모델은 `app/review_examples.py`의 `EXAMPLES`, 대표 슬라이드는 `app/product_covers.py`의 `COVERS`에서 관리합니다. 원본·결과 파일의 크기나 수정 시각이 달라지면 비교가 비활성화되므로 해당 항목을 다시 준비합니다. 색상 설정 변경 후에도 다시 실행하면 반영됩니다. 미리보기를 교체할 때 서버를 재시작할 필요는 없습니다.
+특정 결과만 다시 준비할 때는 `python scripts/build_review_snapshots.py pd-stomach pd-kp`처럼 항목을 지정합니다. 항목별 프로젝트와 모델은 `app/review_examples.py`의 `EXAMPLES`, 제품별 슬라이드와 중심 타일은 같은 파일의 `FIELDS`에서 관리합니다. 지정하지 않은 항목에는 `app/product_covers.py`의 `COVERS`를 사용합니다. 원본·결과 파일의 크기나 수정 시각이 달라지면 비교가 비활성화되므로 해당 항목을 다시 준비합니다. Quanti 및 Precise 결과 WebP에는 렌더링에 사용한 클래스명과 색상을 MCLS 청크로 저장합니다. 색상 설정 변경 후 스크립트를 다시 실행하면 이미지와 범례가 함께 갱신됩니다. 미리보기를 교체할 때 서버를 재시작할 필요는 없습니다.
+
+### Precise HE 모델과 결과
+
+현재 제공된 두 파일은 파일명과 실제 장기가 서로 바뀌어 있습니다. `MODEL_DIR`의 원래 파일명을 유지합니다. `app/ai_pipelines/precise_he.py`에서 SHA-256, 출력 채널 수와 모델 구조를 확인합니다. 가중치를 교체할 때는 매핑과 해시를 함께 검토하세요.
+
+| 모음 | 제품 | 가중치 | 배경 포함 클래스 |
+| --- | --- | --- | --- |
+| HnE(BR) | Precise Breast HE | Precise_Stomach_HE.pt | 7 |
+| HnE(ST) | Precise Stomach HE | Precise_Breast_HE.pt | 10 |
+
+[NIPA 유방](https://github.com/Leeyoungsup/NIPA_model/blob/HEAD/BR_segmentation/Breast_predict.ipynb)과 [위](https://github.com/Leeyoungsup/NIPA_model/blob/HEAD/ST_segmentation/Stomach_predict.ipynb) 예측 코드를 참고했습니다. DeepLabV3+와 EfficientNet-B7 조합은 segmentation-models-pytorch 0.5.0에서 확인했습니다. 현재 등록된 두 스캐너에 맞춰 0.245 µm/px 미만에서는 2024px, 이상에서는 1791px 크기의 원본 RGB 패치를 1024px로 리사이즈하고 255로 나눕니다. 다른 해상도는 별도 검증이 필요합니다. 표시용 색상 보정은 추론에 적용하지 않습니다. Quanti HE처럼 패치를 약 40% 겹치게 배치하고, 클래스별 softmax 확률을 원본 약 32px 단위로 평균 풀링한 뒤 가우시안 가중치(σ=0.3)로 합칩니다. 각 위치의 누적 가중치로 나눈 뒤 배경을 제외한 개별 클래스와 종양 3종 합산 확률을 JET 히트맵으로 저장합니다. 확률을 8비트로 양자화해 투명도에 적용하며 뷰어 기본 불투명도는 75%입니다. BF16을 지원하는 CUDA 장치에서는 혼합 정밀도로 추론하고 확률 누적은 FP32로 수행합니다.
+
+`prepare_precise.py`는 두 모음의 대표 슬라이드부터 처리하며 원본과 모델이 동일한 결과는 재사용합니다. 결과는 `AI_RESULTS_DIR/Precise HE Heatmap/`에 저장하며 기존 `Precise HE/` 분할 결과는 유지합니다. 홈 이미지만 갱신하려면 `python scripts/build_review_snapshots.py precise-stomach precise-breast`를 실행합니다.
