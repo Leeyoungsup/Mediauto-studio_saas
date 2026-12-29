@@ -40,7 +40,9 @@ def test_physical_field_and_overlay_coordinates(tmp_path, monkeypatch, mpp, kind
     def read_region(origin, level, size):
         reads.append((origin, level, size))
         return Image.new('RGB', size, 'white')
-    slide = SimpleNamespace(read_region=read_region)
+    (tmp_path / 'slide.ndpi').write_bytes(b'mocked slide')
+    slide = SimpleNamespace(read_region=read_region, properties={}, dimensions=(10000, 10000),
+                            level_dimensions=[(10000, 10000)])
     info = SimpleNamespace(slide=slide, file_path=str(tmp_path/'slide.ndpi'),
                            dimensions=(10000, 10000), mpp=mpp, icc_transform=None)
     monkeypatch.setattr(pipeline.slide_manager, 'get', lambda *args: info)
@@ -53,7 +55,6 @@ def test_physical_field_and_overlay_coordinates(tmp_path, monkeypatch, mpp, kind
     monkeypatch.setattr(pipeline, 'build_valid_patch_list', patches)
     monkeypatch.setattr(pipeline, 'check_cancel', lambda *args: None)
     monkeypatch.setattr(pipeline, 'is_cancel_requested', lambda *args: False)
-    monkeypatch.setattr(pipeline, 'slide_source_signature', lambda *args: {})
     monkeypatch.setattr(slide_store, 'mark_ai_result_threadsafe', lambda *args: None)
     updates = []
     monkeypatch.setattr(pipeline, 'update_task', lambda *args, **kw: updates.append(kw))
@@ -61,7 +62,6 @@ def test_physical_field_and_overlay_coordinates(tmp_path, monkeypatch, mpp, kind
     old_cache = json.dumps({'cells': [], 'patch_overlap_um': 10,
                            'global_dedup_version': 'quanti-overlap-10um-edge3um-spatial-nms-v9'})
     path.write_text(old_cache)
-    monkeypatch.setattr(pipeline, 'source_signature_matches', lambda *args: True)
     if kind == 'he':
         monkeypatch.setattr(pipeline, 'get_ai_cache_path', lambda *args: path)
         pipeline.run_detection('task', 'slide', None, 'Other')
@@ -72,6 +72,7 @@ def test_physical_field_and_overlay_coordinates(tmp_path, monkeypatch, mpp, kind
                                                lambda cls: {}, 'test_score', {}, 'Quanti IHC/HER2')
     assert updates[-1].get('status') == 'completed', updates[-1]
     result = updates[-1]['result']
+    assert result['source']['dimensions'] == [10000, 10000]
     assert result['total_cells'] == 1
     origin, level, size = reads[0]
     assert origin == (123, 257) and level == 0

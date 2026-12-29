@@ -45,7 +45,7 @@ async def _run_media_job(request: Request, fn):
 
 
 def _current_tile_cache(filename: str, file_path: str) -> bool:
-    # Thumbnail requests are frequent (slide list, viewer, Data Linkage).
+    # Thumbnail requests are frequent (slide list, viewer, recent slides).
     # Deep validation opens the source slide, which means reopening and parsing
     # a DICOM ZIP even when the JPEG thumbnail is already cached. The complete
     # marker already contains source size/mtime identity, so use the cheap check

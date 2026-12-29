@@ -1,3 +1,5 @@
+import { bindSlideSelection } from './slide-selection.js?v=20261229-projects';
+import { createProjectGate } from './project-gate.js?v=20261229-projects';
 import { applyPdScoreColors, cpsCounts, PD_L1_CPS_COLORS } from './pd-score.js?v=20261217-confidence-preferences';
 import { setQuantiFormula, setQuantiCountFormula } from './quanti-formula.js?v=20261014-flat5-labels';
 import { bindFixedAreaTools } from './annotation-area.js?v=20260914-area-toggle-01';
@@ -11,7 +13,7 @@ import { TissueAnnotationViewer } from './tissue-annotation-viewer.js?v=20260914
 import { CellAnnotationViewer } from './cell-annotation-viewer.js?v=20260914-02';
 import { CellPatchWorkflow } from './cell-patch-workflow.js?v=20261014-patch-load-2';
 import { showVisualization } from './visualization.js?v=20261229-stomach-cps';
-import { $, createFolderIcon, esc as _esc, normalizeUserRole as _normalizeUserRole, roleLabel as _roleLabel } from './common-utils.js?v=20261204-folder-icon';
+import { $, createFolderIcon, esc as _esc, normalizeUserRole as _normalizeUserRole } from './common-utils.js?v=20261204-folder-icon';
 
 const confidencePreferences = createDetectionConfidencePreferences(
     preferences => api.saveUserPreferences(preferences, { keepalive: true }),
@@ -75,10 +77,6 @@ let _slideInfoClosing = false;
 
 const $userName = $('#user-name');
 const $btnLogout = $('#btn-logout');
-const $projectUserName = $('#project-user-name');
-const $projectUserRole = $('#project-user-role');
-const $projectBtnLogout = $('#project-btn-logout');
-const $projectLinkAdmin = $('#project-link-admin');
 
 // Toolbar buttons
 const $btnOpen = $('#btn-open');
@@ -175,19 +173,6 @@ const $slideList = $('#slide-list');
 const $annotationStatusSelect = $('#annotation-status-select');
 const $annotationStatusWorkflow = $('#annotation-status-workflow');
 const $projectSelect = $('#project-select');
-const $projectGate = $('#project-gate');
-const $projectGateList = $('#project-gate-list');
-const $projectGateSearch = $('#project-gate-search');
-const $projectGateHospital = $('#project-gate-hospital');
-const $projectGateOwner = $('#project-gate-owner');
-const $projectGateStatus = $('#project-gate-status');
-const $projectGatePageSize = $('#project-gate-page-size');
-const $projectGateAdditional = $('#project-gate-additional');
-const $projectGateExtra = $('#project-gate-extra');
-const $projectGateHasSlides = $('#project-gate-has-slides');
-const $projectGateHasFolders = $('#project-gate-has-folders');
-const $projectGateMinSlides = $('#project-gate-min-slides');
-const $projectGatePager = $('#project-gate-pager');
 const $projectStatTotal = $('#project-stat-total');
 const $projectStatDone = $('#project-stat-done');
 const $projectStatProgress = $('#project-stat-progress');
@@ -580,18 +565,11 @@ if ($btnLogout) {
         api.logout();
     });
 }
-if ($projectBtnLogout) {
-    $projectBtnLogout.addEventListener('click', () => {
-        _stopAiActivePolling();
-        api.logout();
-    });
-}
-
 function openUploadPopup(files, targetPath = currentBrowsePath) {
     const projectName = (targetPath || '').split('/').filter(Boolean)[0] || '';
     if (!projectName) {
         alert('Select a project before uploading slides.');
-        _showProjectGate(_projectListCache);
+        projectGate.show(_projectListCache);
         return;
     }
     if (files) window._pendingUploadFiles = files;
@@ -5946,8 +5924,17 @@ if ($rightResizer && $rightPanel) {
 
 let currentBrowsePath = '';  // Path relative to uploads/.
 let _projectListCache = [];
-let _projectGatePage = 1;
-let _projectGateSort = { key: 'name', dir: 'asc' };
+const projectGate = createProjectGate({
+    getProjects: () => _projectListCache,
+    enter: _enterProjectFromGate,
+    onReady: () => setStatus('Ready'),
+    metrics: [
+        { label: 'Annotation', key: 'annotation' },
+        { label: 'Review', key: 'review' },
+        { label: 'Termination', key: 'termination' },
+    ],
+    actions: renderAnnotationActions,
+});
 const $breadcrumb = $('#folder-breadcrumb');
 
 function _getCurrentProjectName() {
@@ -6040,20 +6027,6 @@ async function loadProjectList() {
     }
 }
 
-function _projectGateValue(project, key) {
-    const info = project?.info || {};
-    if (key === 'name') return info.title || project.name || project.path || '';
-    if (key === 'hospital') return info.institution || '';
-    if (key === 'owner') return info.owner || '';
-    if (key === 'slides') return Number(project.slide_count || 0);
-    if (key === 'annotation') return Number(project.annotation_count ?? project.reviewed_count ?? 0);
-    if (key === 'review') return Number(project.review_count ?? project.termination_count ?? 0);
-    if (key === 'termination') return Number(project.termination_count || 0);
-    if (key === 'folders') return Number(project.folder_count || 0);
-    if (key === 'status') return info.status || 'active';
-    return '';
-}
-
 function _bumpCurrentProjectWorkflowCount(stage) {
     const strProject = _getCurrentProjectName();
     if (!strProject) return;
@@ -6064,140 +6037,6 @@ function _bumpCurrentProjectWorkflowCount(stage) {
     if (stage === 'annotation') {
         project.reviewed_count = Math.max(Number(project.reviewed_count || 0), Number(project.annotation_count || 0));
     }
-}
-
-function _getProjectGatePageSize() {
-    const n = parseInt($projectGatePageSize?.value || '30', 10);
-    return Number.isFinite(n) && n > 0 ? n : 30;
-}
-
-function _setSelectOptions(selectEl, values, allLabel) {
-    if (!selectEl) return;
-    const current = selectEl.value;
-    selectEl.innerHTML = '';
-    const allOpt = document.createElement('option');
-    allOpt.value = '';
-    allOpt.textContent = allLabel;
-    selectEl.appendChild(allOpt);
-    for (const value of values) {
-        if (!value) continue;
-        const opt = document.createElement('option');
-        opt.value = value;
-        opt.textContent = value;
-        selectEl.appendChild(opt);
-    }
-    selectEl.value = values.includes(current) ? current : '';
-}
-
-function _populateProjectGateFilters(list_projects) {
-    const hospitals = [...new Set(list_projects.map(p => (p.info?.institution || '').trim()).filter(Boolean))].sort();
-    const owners = [...new Set(list_projects.map(p => (p.info?.owner || '').trim()).filter(Boolean))].sort();
-    const statuses = [...new Set(list_projects.map(p => (p.info?.status || 'active').trim()).filter(Boolean))].sort();
-    _setSelectOptions($projectGateHospital, hospitals, 'All hospitals');
-    _setSelectOptions($projectGateOwner, owners, 'All owners');
-    _setSelectOptions($projectGateStatus, statuses, 'All status');
-}
-
-function _getFilteredProjectGateList(list_projects) {
-    const search = ($projectGateSearch?.value || '').trim().toLowerCase();
-    const hospital = $projectGateHospital?.value || '';
-    const owner = $projectGateOwner?.value || '';
-    const status = $projectGateStatus?.value || '';
-    const useExtra = !!$projectGateAdditional?.checked;
-    const hasSlides = useExtra && !!$projectGateHasSlides?.checked;
-    const hasFolders = useExtra && !!$projectGateHasFolders?.checked;
-    const minSlidesRaw = useExtra ? parseInt($projectGateMinSlides?.value || '', 10) : NaN;
-    const minSlides = Number.isFinite(minSlidesRaw) ? minSlidesRaw : null;
-
-    const filtered = list_projects.filter((project) => {
-        const info = project.info || {};
-        const haystack = [
-            project.name,
-            project.path,
-            info.title,
-            info.institution,
-            info.department,
-            info.owner,
-            info.status,
-            info.description,
-        ].filter(Boolean).join(' ').toLowerCase();
-        if (search && !haystack.includes(search)) return false;
-        if (hospital && info.institution !== hospital) return false;
-        if (owner && info.owner !== owner) return false;
-        if (status && (info.status || 'active') !== status) return false;
-        if (hasSlides && Number(project.slide_count || 0) <= 0) return false;
-        if (hasFolders && Number(project.folder_count || 0) <= 0) return false;
-        if (minSlides != null && Number(project.slide_count || 0) < minSlides) return false;
-        return true;
-    });
-
-    const dir = _projectGateSort.dir === 'desc' ? -1 : 1;
-    return filtered.sort((a, b) => {
-        const av = _projectGateValue(a, _projectGateSort.key);
-        const bv = _projectGateValue(b, _projectGateSort.key);
-        if (typeof av === 'number' || typeof bv === 'number') {
-            return (Number(av || 0) - Number(bv || 0)) * dir;
-        }
-        return String(av).localeCompare(String(bv), undefined, { numeric: true, sensitivity: 'base' }) * dir;
-    });
-}
-
-function _setProjectGateSort(key) {
-    if (_projectGateSort.key === key) {
-        _projectGateSort.dir = _projectGateSort.dir === 'asc' ? 'desc' : 'asc';
-    } else {
-        _projectGateSort = {
-            key,
-            dir: ['slides', 'annotation', 'review', 'termination', 'folders'].includes(key) ? 'desc' : 'asc',
-        };
-    }
-    _projectGatePage = 1;
-    _renderProjectGate(_projectListCache);
-}
-
-function _renderProjectGatePager(total, start, end, totalPages) {
-    if (!$projectGatePager) return;
-    $projectGatePager.innerHTML = '';
-
-    const summary = document.createElement('div');
-    summary.className = 'project-gate-pager-summary';
-    summary.textContent = total
-        ? `Showing ${start} to ${end} of ${total} projects`
-        : 'Showing 0 projects';
-
-    const controls = document.createElement('div');
-    controls.className = 'project-gate-pager-controls';
-    if (!total) {
-        $projectGatePager.append(summary);
-        return;
-    }
-
-    const buttons = [
-        { label: '<<', page: 1, disabled: _projectGatePage <= 1 },
-        { label: '<', page: _projectGatePage - 1, disabled: _projectGatePage <= 1 },
-        { label: String(_projectGatePage), page: _projectGatePage, active: true, disabled: true },
-        { label: '>', page: _projectGatePage + 1, disabled: _projectGatePage >= totalPages },
-        { label: '>>', page: totalPages, disabled: _projectGatePage >= totalPages },
-    ];
-    for (const item of buttons) {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.textContent = item.label;
-        btn.disabled = item.disabled;
-        if (item.active) btn.classList.add('active');
-        btn.addEventListener('click', () => {
-            _projectGatePage = item.page;
-            _renderProjectGate(_projectListCache);
-        });
-        controls.appendChild(btn);
-    }
-
-    $projectGatePager.append(controls, summary);
-}
-
-function _refreshProjectGate() {
-    _projectGatePage = 1;
-    _renderProjectGate(_projectListCache);
 }
 
 async function _loadProjectGateStats() {
@@ -6220,236 +6059,81 @@ async function _loadProjectGateStats() {
     }
 }
 
-function _renderProjectGate(list_projects) {
-    if (!$projectGateList) return;
-    const list_source = Array.isArray(list_projects) ? list_projects : [];
-    _populateProjectGateFilters(list_source);
-    const list = _getFilteredProjectGateList(list_source);
-    $projectGateList.innerHTML = '';
-    if ($projectGatePager) $projectGatePager.innerHTML = '';
-
-    if (!list_source.length) {
-        const empty = document.createElement('div');
-        empty.className = 'project-gate-empty';
-        empty.textContent = 'No projects yet. Create a project from Home first.';
-        $projectGateList.appendChild(empty);
-        return;
-    }
-
-    const header = document.createElement('div');
-    header.className = 'project-gate-table-head';
-    [
-        { label: 'Project', key: 'name' },
-        { label: 'Hospital', key: 'hospital' },
-        { label: 'Owner', key: 'owner' },
-        { label: 'Slides', key: 'slides' },
-        { label: 'Annotation', key: 'annotation' },
-        { label: 'Review', key: 'review' },
-        { label: 'Termination', key: 'termination' },
-        { label: 'Folders', key: 'folders' },
-        { label: 'Status', key: 'status' },
-        { label: 'Actions', key: '' },
-    ].forEach((col) => {
-        const cell = document.createElement(col.key ? 'button' : 'span');
-        if (col.key) {
-            cell.type = 'button';
-            cell.className = 'project-gate-sort';
-            cell.dataset.sortKey = col.key;
-            cell.addEventListener('click', () => _setProjectGateSort(col.key));
-        }
-        cell.textContent = col.label;
-        if (col.key && _projectGateSort.key === col.key) {
-            cell.dataset.sortDir = _projectGateSort.dir;
-        }
-        header.appendChild(cell);
-    });
-    $projectGateList.appendChild(header);
-
-    const pageSize = _getProjectGatePageSize();
-    const totalPages = Math.max(1, Math.ceil(list.length / pageSize));
-    _projectGatePage = Math.max(1, Math.min(_projectGatePage, totalPages));
-    const start = (_projectGatePage - 1) * pageSize;
-    const paged = list.slice(start, start + pageSize);
-
-    if (!paged.length) {
-        const empty = document.createElement('div');
-        empty.className = 'project-gate-empty';
-        empty.textContent = 'No projects match the current filters.';
-        $projectGateList.appendChild(empty);
-        _renderProjectGatePager(0, 0, 0, 0);
-        return;
-    }
-
-    for (const project of paged) {
-        const info = project.info || {};
-        const path = project.path || project.name || '';
-        const title = info.title || project.name || path;
-
-        const row = document.createElement('div');
-        row.setAttribute('role', 'button');
-        row.tabIndex = 0;
-        row.className = 'project-gate-row';
-        row.dataset.path = path;
-
-        const projectEl = document.createElement('div');
-        projectEl.className = 'project-gate-project';
-
-        const titleEl = document.createElement('div');
-        titleEl.className = 'project-gate-title';
-        titleEl.textContent = title;
-
-        projectEl.append(titleEl);
-
-        const hospitalEl = document.createElement('div');
-        hospitalEl.className = 'project-gate-cell';
-        hospitalEl.textContent = info.institution || '-';
-
-        const ownerEl = document.createElement('div');
-        ownerEl.className = 'project-gate-cell';
-        ownerEl.textContent = info.owner || '-';
-
-        const slidesEl = document.createElement('div');
-        slidesEl.className = 'project-gate-cell project-gate-number';
-        slidesEl.textContent = project.slide_count || 0;
-
-        const annotationEl = document.createElement('div');
-        annotationEl.className = 'project-gate-cell project-gate-number';
-        annotationEl.textContent = _projectGateValue(project, 'annotation');
-
-        const reviewEl = document.createElement('div');
-        reviewEl.className = 'project-gate-cell project-gate-number';
-        reviewEl.textContent = _projectGateValue(project, 'review');
-
-        const terminationEl = document.createElement('div');
-        terminationEl.className = 'project-gate-cell project-gate-number';
-        terminationEl.textContent = _projectGateValue(project, 'termination');
-
-        const foldersEl = document.createElement('div');
-        foldersEl.className = 'project-gate-cell project-gate-number';
-        foldersEl.textContent = project.folder_count || 0;
-
-        const statusEl = document.createElement('div');
-        statusEl.className = 'project-gate-cell';
-        const statusChip = document.createElement('span');
-        statusChip.className = 'project-gate-status';
-        statusChip.textContent = info.status || 'active';
-        statusEl.appendChild(statusChip);
-
-        const actionEl = document.createElement('div');
-        actionEl.className = 'project-gate-actions';
-        const openBtn = document.createElement('button');
-        openBtn.type = 'button';
-        openBtn.className = 'project-gate-action';
-        openBtn.textContent = 'Open';
-        const classBtn = document.createElement('button');
-        classBtn.type = 'button';
-        classBtn.className = 'project-gate-action secondary';
-        classBtn.textContent = ANNOTATION_PAGE_KIND === 'cell' ? 'Setting' : 'Classes';
-        classBtn.disabled = !_canManageAnnotationClasses();
-        classBtn.title = _canManageAnnotationClasses()
-            ? (ANNOTATION_PAGE_KIND === 'cell' ? 'Manage Cell Annotation settings' : 'Manage classes')
-            : 'Doctor/Admin only';
-        actionEl.append(openBtn, classBtn);
-        if (ANNOTATION_PAGE_KIND === 'cell' && _canDownloadCellPatchExports()) {
-            const exportBtn = document.createElement('button');
-            exportBtn.type = 'button';
-            exportBtn.className = 'project-gate-action secondary';
-            exportBtn.textContent = 'Download ZIP';
-            exportBtn.title = 'Download termination-completed patches and paired JSON files';
-            exportBtn.addEventListener('click', async (e) => {
-                e.stopPropagation();
-                exportBtn.disabled = true;
-                setStatus('Preparing termination-completed patch ZIP...');
-                try {
-                    const result = await api.downloadTerminationCompletedCellPatches(path);
-                    setStatus(`Downloaded ${result.filename}`);
-                } catch (err) {
-                    setStatus(`Termination export failed: ${err.message}`);
-                } finally {
-                    exportBtn.disabled = false;
-                }
-            });
-            actionEl.appendChild(exportBtn);
-        }
-        if (ANNOTATION_PAGE_KIND === 'cell' && window.__currentUserRole === 'admin') {
-            const aiExportBtn = document.createElement('button');
-            aiExportBtn.type = 'button';
-            aiExportBtn.className = 'project-gate-action secondary';
-            aiExportBtn.textContent = 'AI Patches ZIP';
-            aiExportBtn.title = 'Download selected patches with incomplete Termination and their AI Assistance labels';
-            aiExportBtn.addEventListener('click', async (e) => {
-                e.stopPropagation();
-                aiExportBtn.disabled = true;
-                setStatus('Preparing patches with incomplete Termination and AI Assistance labels...');
-                try {
-                    const result = await api.downloadSelectedAiCellPatches(path);
-                    setStatus(`Downloaded ${result.filename}`);
-                } catch (err) {
-                    setStatus(`AI patch export failed: ${err.message}`);
-                } finally {
-                    aiExportBtn.disabled = false;
-                }
-            });
-            actionEl.appendChild(aiExportBtn);
-        }
-        actionEl.addEventListener('click', (e) => e.stopPropagation());
-
-        row.append(projectEl, hospitalEl, ownerEl, slidesEl, annotationEl, reviewEl, terminationEl, foldersEl, statusEl, actionEl);
-        row.addEventListener('click', () => _enterProjectFromGate(path));
-        row.addEventListener('keydown', (e) => {
-            if (e.target !== row) return;
-            if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                _enterProjectFromGate(path);
+function renderAnnotationActions(actionEl, project, path) {
+    actionEl.className = 'project-gate-actions';
+    const openBtn = document.createElement('button');
+    openBtn.type = 'button';
+    openBtn.className = 'project-gate-action';
+    openBtn.textContent = 'Open';
+    const classBtn = document.createElement('button');
+    classBtn.type = 'button';
+    classBtn.className = 'project-gate-action secondary';
+    classBtn.textContent = ANNOTATION_PAGE_KIND === 'cell' ? 'Setting' : 'Classes';
+    classBtn.disabled = !_canManageAnnotationClasses();
+    classBtn.title = _canManageAnnotationClasses()
+        ? (ANNOTATION_PAGE_KIND === 'cell' ? 'Manage Cell Annotation settings' : 'Manage classes')
+        : 'Doctor/Admin only';
+    actionEl.append(openBtn, classBtn);
+    if (ANNOTATION_PAGE_KIND === 'cell' && _canDownloadCellPatchExports()) {
+        const exportBtn = document.createElement('button');
+        exportBtn.type = 'button';
+        exportBtn.className = 'project-gate-action secondary';
+        exportBtn.textContent = 'Download ZIP';
+        exportBtn.title = 'Download termination-completed patches and paired JSON files';
+        exportBtn.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            exportBtn.disabled = true;
+            setStatus('Preparing termination-completed patch ZIP...');
+            try {
+                const result = await api.downloadTerminationCompletedCellPatches(path);
+                setStatus(`Downloaded ${result.filename}`);
+            } catch (err) {
+                setStatus(`Termination export failed: ${err.message}`);
+            } finally {
+                exportBtn.disabled = false;
             }
         });
-        openBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            _enterProjectFromGate(path);
-        });
-        classBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            _openProjectClassManager(project);
-        });
-        $projectGateList.appendChild(row);
+        actionEl.appendChild(exportBtn);
     }
-    _renderProjectGatePager(list.length, start + 1, start + paged.length, totalPages);
-}
+    if (ANNOTATION_PAGE_KIND === 'cell' && window.__currentUserRole === 'admin') {
+        const aiExportBtn = document.createElement('button');
+        aiExportBtn.type = 'button';
+        aiExportBtn.className = 'project-gate-action secondary';
+        aiExportBtn.textContent = 'AI Patches ZIP';
+        aiExportBtn.title = 'Download selected patches with incomplete Termination and their AI Assistance labels';
+        aiExportBtn.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            aiExportBtn.disabled = true;
+            setStatus('Preparing patches with incomplete Termination and AI Assistance labels...');
+            try {
+                const result = await api.downloadSelectedAiCellPatches(path);
+                setStatus(`Downloaded ${result.filename}`);
+            } catch (err) {
+                setStatus(`AI patch export failed: ${err.message}`);
+            } finally {
+                aiExportBtn.disabled = false;
+            }
+        });
+        actionEl.appendChild(aiExportBtn);
+    }
+    actionEl.addEventListener('click', (e) => e.stopPropagation());
 
-function _showProjectGate(list_projects = _projectListCache) {
-    if (!$projectGate) return;
-    _renderProjectGate(list_projects);
-    $projectGate.hidden = false;
-    document.body.classList.add('project-gate-open');
-    setStatus('Ready');
-}
-
-function _hideProjectGate() {
-    if ($projectGate) $projectGate.hidden = true;
-    document.documentElement.classList.remove('project-gate-boot');
-    document.body.classList.remove('project-gate-open');
+    openBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        _enterProjectFromGate(path);
+    });
+    classBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        _openProjectClassManager(project);
+    });
 }
 
 function _enterProjectFromGate(path) {
     if (!path) return;
-    _hideProjectGate();
+    projectGate.hide();
     currentBrowsePath = path;
     history.replaceState(null, '', `${ANNOTATION_PAGE_ROUTE}?path=${encodeURIComponent(path)}`);
     loadSlideList();
-}
-
-[$projectGateSearch, $projectGateHospital, $projectGateOwner, $projectGateStatus,
- $projectGatePageSize, $projectGateHasSlides, $projectGateHasFolders, $projectGateMinSlides]
-    .filter(Boolean)
-    .forEach((el) => {
-        el.addEventListener(el.tagName === 'INPUT' ? 'input' : 'change', _refreshProjectGate);
-    });
-
-if ($projectGateAdditional) {
-    $projectGateAdditional.addEventListener('change', () => {
-        if ($projectGateExtra) $projectGateExtra.hidden = !$projectGateAdditional.checked;
-        _refreshProjectGate();
-    });
 }
 
 async function loadSlideList() {
@@ -6675,7 +6359,7 @@ async function _refreshAiActiveBadges() {
 }
 
 function navigateToFolder(path) {
-    _hideProjectGate();
+    projectGate.hide();
     currentBrowsePath = path;
     loadSlideList();
 }
@@ -6750,7 +6434,7 @@ function updateBreadcrumb() {
     root.textContent = projectName ? _projectLabelForPath(projectName) : 'Projects';
     root.addEventListener('click', () => {
         if (projectName) navigateToFolder(projectName);
-        else _showProjectGate(_projectListCache);
+        else projectGate.show(_projectListCache);
     });
     if (projectName) _makeBreadcrumbDroppable(root, projectName);
     $breadcrumb.appendChild(root);
@@ -6805,7 +6489,7 @@ async function openSavedSlide(filename, itemEl) {
 $('#btn-new-folder').addEventListener('click', async () => {
     if (!_getCurrentProjectName()) {
         alert('Select a project before creating folders.');
-        _showProjectGate(_projectListCache);
+        projectGate.show(_projectListCache);
         return;
     }
     const name = prompt('Folder name:');
@@ -7116,71 +6800,7 @@ function showSlideContextMenu(e) {
     _ctxMenu = menu;
 }
 
-(function _initMarqueeSelection() {
-    let bool_active = false;
-    let int_startX = 0;
-    let int_startY = 0;
-    let el_rect = null;
-
-    $slideList.addEventListener('mousedown', (e) => {
-        if (e.button !== 0) return;
-        if (e.target.closest('.slide-list-item')) return;
-        const rect_panel = $slideList.getBoundingClientRect();
-        if (e.clientX < rect_panel.left || e.clientX > rect_panel.right) return;
-
-        bool_active = true;
-        int_startX = e.clientX;
-        int_startY = e.clientY;
-
-        if (e.ctrlKey || e.metaKey || e.shiftKey) {
-            list_baseline = [...$slideList.querySelectorAll('.slide-list-item.selected')];
-        } else {
-            list_baseline = [];
-            $slideList.querySelectorAll('.slide-list-item.selected').forEach(el => el.classList.remove('selected'));
-        }
-
-        el_rect = document.createElement('div');
-        el_rect.className = 'slide-marquee-rect';
-        el_rect.style.left = `${int_startX}px`;
-        el_rect.style.top = `${int_startY}px`;
-        el_rect.style.width = '0px';
-        el_rect.style.height = '0px';
-        document.body.appendChild(el_rect);
-        e.preventDefault();
-    });
-
-    window.addEventListener('mousemove', (e) => {
-        if (!bool_active || !el_rect) return;
-        const x = Math.min(e.clientX, int_startX);
-        const y = Math.min(e.clientY, int_startY);
-        const w = Math.abs(e.clientX - int_startX);
-        const h = Math.abs(e.clientY - int_startY);
-        el_rect.style.left = `${x}px`;
-        el_rect.style.top = `${y}px`;
-        el_rect.style.width = `${w}px`;
-        el_rect.style.height = `${h}px`;
-
-        const rectBox = { left: x, top: y, right: x + w, bottom: y + h };
-        const list_items = $slideList.querySelectorAll('.slide-list-item:not(.folder-item)');
-        const set_base = new Set(list_baseline);
-        for (const el of list_items) {
-            const r = el.getBoundingClientRect();
-            const bool_intersect = !(r.right < rectBox.left || r.left > rectBox.right ||
-                                     r.bottom < rectBox.top || r.top > rectBox.bottom);
-            if (bool_intersect || set_base.has(el)) {
-                el.classList.add('selected');
-            } else {
-                el.classList.remove('selected');
-            }
-        }
-    });
-
-    window.addEventListener('mouseup', () => {
-        if (!bool_active) return;
-        bool_active = false;
-        if (el_rect) { el_rect.remove(); el_rect = null; }
-    });
-})();
+bindSlideSelection($slideList);
 
 $slideList.addEventListener('contextmenu', (e) => {
     if (!e.target.closest('.slide-list-item')) {
@@ -7871,12 +7491,6 @@ $btnVsSplit?.addEventListener('click', () => {
         if ($userName && dict_me.str_name) {
             $userName.textContent = dict_me.str_name;
         }
-        if ($projectUserName) {
-            $projectUserName.textContent = dict_me.str_name || dict_me.str_username || '';
-        }
-        if ($projectUserRole) {
-            $projectUserRole.textContent = _roleLabel(dict_me.str_role);
-        }
         const normalizedRole = _normalizeUserRole(dict_me.str_role);
         if (normalizedRole === 'admin') {
             const $linkAdmin = document.getElementById('link-admin');
@@ -7885,7 +7499,6 @@ $btnVsSplit?.addEventListener('click', () => {
                 $linkAdmin.title = 'Admin';
                 $linkAdmin.hidden = false;
             }
-            if ($projectLinkAdmin) $projectLinkAdmin.hidden = false;
         }
         window.MediautoHeader?.render({
             active: ANNOTATION_HEADER_ACTIVE,
@@ -7920,7 +7533,7 @@ $btnVsSplit?.addEventListener('click', () => {
 
     const list_projects = await loadProjectList();
     if (bool_show_project_gate) {
-        _showProjectGate(list_projects);
+        projectGate.show(list_projects);
         return;
     }
 

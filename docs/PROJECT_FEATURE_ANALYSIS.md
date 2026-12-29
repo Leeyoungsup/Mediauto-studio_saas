@@ -63,8 +63,8 @@ MeDIAuto Studio SaaS는 병원 온프레미스 환경을 대상으로 하는 디
 | `/` | 토큰 유무에 따라 로그인 또는 홈으로 이동 |
 | `/login` | 로그인·회원가입·MFA 코드 입력 |
 | `/home` | 대시보드와 최근 슬라이드 |
-| `/project` | 프로젝트 관리; 현재 홈과 거의 같은 화면·로직 |
-| `/data-linkage` | 케이스별 슬라이드와 임상정보 연계 |
+| `/project` | AI 프로젝트 목록, 작업공간 선택과 설정 |
+| `/data-linkage` | 이전 주소로 접속 시 프로젝트 목록으로 이동 |
 | `/ai` | AI 분석 WSI 워크스페이스 |
 | `/annotation`, `/tissue-annotation` | Tissue Annotation 워크스페이스 |
 | `/cell-annotation` | 패치 기반 Cell Annotation 워크스페이스 |
@@ -77,7 +77,7 @@ MeDIAuto Studio SaaS는 병원 온프레미스 환경을 대상으로 하는 디
 
 ### 3.3 공통 헤더
 
-- Home, Project, Data Linkage, AI 메뉴
+- Home, AI Projects, AI Viewer 메뉴
 - Annotation 하위 Tissue Annotation, Cell Annotation 메뉴
 - 관리자에게만 Admin 메뉴 표시
 - 사용자 이름 클릭으로 Profile 이동
@@ -151,22 +151,21 @@ Labeler의 세부 조건은 다음과 같다.
 
 ## 6. Home 및 Project
 
-`/home`과 `/project`는 같은 HTML 구조와 `home.js`를 사용하며 활성 메뉴만 달라진다.
+`/home`은 대시보드와 최근 슬라이드, `/project`는 프로젝트 목록과 설정을 담당한다. 두 화면은 세션 처리와 프로젝트 조회를 공유한다.
 
 ### 6.1 대시보드
 
-- 전체 저장공간 사용량, 총량, 사용률 표시
+- 프로젝트별·병원별 슬라이드 수와 차트
 - 최근 열어본 슬라이드 카드와 썸네일
 - 최근 슬라이드의 마지막 작업 화면(AI/Tissue/Cell)으로 다시 열기
-- 프로젝트·폴더 트리 탐색
+- Open Projects에서 프로젝트 목록으로 이동
 - 빠른 작업: AI Viewer, Upload, Profile, Admin
 - Viewer에게는 빠른 Upload가 숨겨짐
 
 ### 6.2 프로젝트 목록과 통계
 
 - 프로젝트 제목·설명, 병원, 담당자, 상태, 슬라이드 수, 기본 AI 설정 표시
-- 프로젝트당 10개 페이지네이션
-- Slides by Project, Slides by Hospital 도넛 차트와 hover 정보
+- 한 페이지에 프로젝트 10개 표시
 - Open, Info/Edit, Delete 동작
 - 프로젝트를 열 때 AI, Tissue Annotation, Cell Annotation 중 진입 화면 선택
 
@@ -182,7 +181,7 @@ Labeler의 세부 조건은 다음과 같다.
 ### 6.4 프로젝트 자동 AI 선택지
 
 - Quanti HE: Stomach, Breast, Other
-- Quanti PD-L1: Stomach CPS, Lung TPS
+- Quanti PD-L1: Stomach CPS 및 Breast CPS의 Test A/B/C, Lung TPS
 - Quanti IHC: HER2, ER/PR Allred, KI-67
 - VS IHC: `ihc_membrane`, 4.0 / 2.0 / 1.0 / 0.5 µm/px
 
@@ -561,19 +560,11 @@ KI-67:
 
 변경 사항은 coalesced background export로 디스크에 반영된다. 종결 완료 패치 ZIP은 특정 계정에만 노출되는 조건부 기능이다.
 
-## 13. Data Linkage
+## 13. AI 프로젝트 검토
 
-- Project, Hospital, Sample No 필터
-- Sample No 입력에서 Enter로 검색
-- 15/30/50행 페이지 크기
-- Case ID, Clinical Info 보유 여부, Last Activity 정렬
-- 서버 페이지네이션과 클라이언트 fallback, 페이지 번호·ellipsis
-- 케이스 선택 시 연도, Sample ID, 연결된 슬라이드 썸네일 표시
-- 썸네일 선택 시 큰 preview
-- preview 드래그 팬, 휠 cursor 중심 zoom, +/- zoom, reset/fit
-- 케이스 공유 임상정보 편집·저장
-- 저장하지 않은 변경이 있을 때 페이지 이탈 경고
-- 임상 필드는 WSI Info와 같지만 ISH 선택지에 `not tested`가 포함되고 `equivocal`은 없음
+프로젝트의 `Open`에서 AI Viewer, Tissue Annotation, Cell Annotation을 선택한다. 세 화면은 `project-gate.js`의 검색·정렬·페이지 이동과 `slide-selection.js`의 드래그 선택을 공유한다. AI 화면에서는 분석 건수를, 주석 화면에서는 주석·검토·종결 건수를 표시한다.
+
+검토 의견은 기존 슬라이드·영역·패치 메모를 이용한다. 별도 임상정보 연결 화면은 제거했으며, 뷰어의 WSI Info와 기존 케이스 데이터는 유지한다.
 
 ## 14. Admin
 
@@ -688,9 +679,8 @@ macOS에서는 대부분의 `Ctrl` 조합을 `Cmd`로 사용할 수 있다.
 | Same Case 카드 더블클릭 | 열기 선택 대화상자 |
 | Same Case 카드 focus 후 Enter | 열기 선택 대화상자 |
 | 좌우 panel resizer Enter/Space | 접힌 패널 다시 열기 |
-| Data Linkage Sample No Enter | 검색 실행 |
 
-**문서 불일치:** Tissue/Cell 화면의 shortcut 도움말은 휠 줌을 “커서 기준”이라고 설명하지만, 실제 공통 TileViewer 코드는 viewport 중앙을 유지한다. Data Linkage preview만 실제 cursor 중심 zoom이다.
+**문서 불일치:** Tissue/Cell 화면의 shortcut 도움말은 휠 줌을 “커서 기준”이라고 설명하지만, 실제 공통 TileViewer 코드는 viewport 중앙을 유지한다.
 
 ## 16. 자동화·성능·백그라운드 기능
 
@@ -796,7 +786,7 @@ FastAPI의 `/docs`가 배포 설정에서 차단되지 않았다면 자동 OpenA
 | VS IHC 방향 | IHC → Virtual H&E | H&E → IHC로 기술된 곳이 있음 |
 | Access Token | 기본 360분 | 15분이라고 적힌 곳이 있음 |
 | DB 컬렉션 | 최소 13개 명시 사용 | 7개라고 적힌 문서가 있음 |
-| 화면 | Project, Data Linkage, Cell Annotation 포함 | 예전 USER_GUIDE에 누락 |
+| 화면 | AI Projects, Cell Annotation 포함 | 예전 USER_GUIDE에 누락 |
 | 줌 기준 | 공통 WSI는 viewport 중앙 | Tissue/Cell 도움말은 cursor 기준이라 표기 |
 | Annotation AI | Tissue 화면에는 VS만 CSS 노출 | HTML에는 다른 Quanti 탭 markup도 남아 있음 |
 | MFA | 로그인 대응과 API 존재 | 사용자 설정 UI는 없음 |

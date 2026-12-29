@@ -5,230 +5,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>MeDIAuto AI — Home</title>
     <link rel="icon" href="assets/app_icon.ico">
-    <link rel="stylesheet" href="css/shared-header.css?v=20260901-01">
-    <link rel="stylesheet" href="css/home.css?v=20261229-cps-groups">
+    <link rel="stylesheet" href="css/shared-header.css?v=20261229-projects">
+    <link rel="stylesheet" href="css/home.css?v=20261229-projects">
 </head>
 <body class="home-dashboard">
     <div id="shared-header-root"></div>
-    <header class="home-header" hidden>
-        <div class="home-header-inner">
-            <a href="/home" class="home-brand">
-                <img src="assets/logo.png" alt="MeDIAuto Studio" class="home-logo">
-            </a>
-            <nav class="home-nav">
-                <a href="/home" class="home-nav-item active">Home</a>
-                <a href="/project" class="home-nav-item">Project</a>
-                <a href="/ai" class="home-nav-item">AI</a>
-                <a href="/admin" class="home-nav-item" id="btn-admin" hidden>Admin</a>
-            </nav>
-            <div class="home-user-info">
-                <span id="user-name">—</span>
-                <span class="role-badge" id="user-role">—</span>
-                <button class="home-btn-ghost" id="btn-logout">Logout</button>
-            </div>
-        </div>
-    </header>
-
     <main class="home-main">
-        <!-- text text -->
-        <section class="stat-cards">
-            <div class="stat-card">
-                <div class="stat-icon stat-icon-slides">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/></svg>
-                </div>
-                <div class="stat-body">
-                    <span class="stat-value" id="stat-total">0</span>
-                    <span class="stat-label">Total Slides</span>
-                </div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-icon stat-icon-done">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
-                </div>
-                <div class="stat-body">
-                    <span class="stat-value" id="stat-done">0</span>
-                    <span class="stat-label">Reviewed</span>
-                </div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-icon stat-icon-progress">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
-                </div>
-                <div class="stat-body">
-                    <span class="stat-value" id="stat-in-progress">0</span>
-                    <span class="stat-label">In Progress</span>
-                </div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-icon stat-icon-ai">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a4 4 0 014 4v2a4 4 0 01-8 0V6a4 4 0 014-4z"/><path d="M6 12v1a6 6 0 0012 0v-1"/><path d="M12 19v3"/></svg>
-                </div>
-                <div class="stat-body">
-                    <span class="stat-value" id="stat-ai-total">0</span>
-                    <span class="stat-label">AI Analyzed</span>
-                </div>
-            </div>
-        </section>
-
-        <dialog id="project-dialog" class="project-dialog">
-            <form method="dialog" class="project-dialog-card">
-                <div class="dialog-header">
-                    <h3 id="project-dialog-title">Project</h3>
-                    <button id="project-dialog-close" class="dialog-x" type="button">&times;</button>
-                </div>
-                <div class="dialog-grid">
-                    <label>Title<input id="project-title-input" name="title" required></label>
-                    <label>Hospital<input id="project-institution-input" name="institution"></label>
-                    <label>Department<input id="project-department-input" name="department"></label>
-                    <label>Owner<input id="project-owner-input" name="owner"></label>
-                    <label>Status
-                        <select id="project-status-input" name="status">
-                            <option value="active">Active</option>
-                            <option value="in_progress">In Progress</option>
-                            <option value="review">Review</option>
-                            <option value="done">Done</option>
-                            <option value="archived">Archived</option>
-                        </select>
-                    </label>
-                    <label>Due Date<input id="project-due-input" name="due_date" type="date"></label>
-                    <label class="dialog-wide">Description<textarea id="project-description-input" name="description" rows="4"></textarea></label>
-                    <div class="dialog-wide project-ai-section">
-                        <label class="project-ai-enable">
-                            <input id="project-ai-enabled-input" type="checkbox">
-                            <span>Project default AI run list</span>
-                        </label>
-                        <p class="project-ai-hint">Folders without individual AI settings inherit this list.</p>
-                        <div id="project-ai-task-list" class="project-ai-task-list"></div>
-                    </div>
-                    <div class="dialog-wide project-ai-section">
-                        <label class="project-ai-enable">
-                            <input id="annotation-ai-enabled-input" type="checkbox">
-                            <span>Cell Annotation AI assistance</span>
-                        </label>
-                        <p class="project-ai-hint">One model can assist Cell Annotation patch-level labeling through WSI_Labeling_assistance.json.</p>
-                        <select id="annotation-ai-select" name="annotation_ai_key" class="project-ai-select"></select>
-                    </div>
-                </div>
-                <div class="dialog-footer">
-                    <button id="project-dialog-cancel" type="button" class="home-action-btn secondary">Cancel</button>
-                    <button id="project-dialog-save" type="submit" class="home-action-btn">Save</button>
-                </div>
-            </form>
-        </dialog>
-
-        <dialog id="project-move-dialog" class="project-dialog">
-            <form method="dialog" class="project-dialog-card compact">
-                <div class="dialog-header">
-                    <h3>Move Folder</h3>
-                    <button id="project-move-close" class="dialog-x" type="button">&times;</button>
-                </div>
-                <div class="dialog-grid">
-                    <label class="dialog-wide">Folder<select id="move-folder-select"></select></label>
-                    <label class="dialog-wide">Target Project<select id="move-project-select"></select></label>
-                </div>
-                <div class="dialog-footer">
-                    <button id="project-move-cancel" type="button" class="home-action-btn secondary">Cancel</button>
-                    <button id="project-move-save" type="submit" class="home-action-btn">Move</button>
-                </div>
-            </form>
-        </dialog>
-
-        <!-- text + text text -->
-        <dialog id="project-open-dialog" class="project-dialog">
-            <form method="dialog" class="project-dialog-card compact">
-                <div class="dialog-header">
-                    <h3>Open Project</h3>
-                    <button id="project-open-close" class="dialog-x" type="button">&times;</button>
-                </div>
-                <div class="project-open-body">
-                    <div>
-                        <p class="project-open-eyebrow">Project</p>
-                        <p id="project-open-title" class="project-open-title">-</p>
-                    </div>
-                    <div class="project-open-options">
-                        <button id="project-open-ai" class="project-open-option" type="button">
-                            <span class="project-open-option-title">AI</span>
-                            <span class="project-open-option-desc">Open AI analysis workspace</span>
-                        </button>
-                        <button class="project-open-option" type="button" data-open-page="tissue-annotation">
-                            <span class="project-open-option-title">Tissue Annotation</span>
-                            <span class="project-open-option-desc">Open tissue annotation workflow</span>
-                        </button>
-                        <button class="project-open-option" type="button" data-open-page="cell-annotation">
-                            <span class="project-open-option-title">Cell Annotation</span>
-                            <span class="project-open-option-desc">Open cell annotation workflow</span>
-                        </button>
-                    </div>
-                </div>
-            </form>
-        </dialog>
-
-        <section class="home-section project-management-section">
+        <section class="home-section">
             <div class="section-header">
-                <h2 class="section-title">Project Management</h2>
-                <div class="section-actions">
-                    <button id="btn-new-project" class="home-action-btn">New Project</button>
-                    <button id="btn-refresh-projects" class="home-action-btn secondary">Refresh</button>
-                </div>
+                <h2 class="section-title">AI Projects</h2>
+                <a class="section-link" href="/project">Open Projects</a>
             </div>
             <div class="project-dashboard-charts" id="project-dashboard-charts">
                 <div class="project-chart-empty">Loading project charts...</div>
             </div>
-            <div class="project-table-wrap">
-                <table class="project-table">
-                    <thead>
-                        <tr>
-                            <th>Project</th>
-                            <th>Hospital</th>
-                            <th>Owner</th>
-                            <th>Status</th>
-                            <th>Slides</th>
-                            <th>Default AI</th>
-                            <th></th>
-                        </tr>
-                    </thead>
-                    <tbody id="project-table-body">
-                        <tr><td colspan="7" class="project-empty">Loading projects...</td></tr>
-                    </tbody>
-                </table>
-            </div>
-            <div class="project-pager" id="project-pager" hidden>
-                <button id="project-page-prev" class="project-mini-btn" type="button">Prev</button>
-                <span id="project-page-info">1 / 1</span>
-                <button id="project-page-next" class="project-mini-btn" type="button">Next</button>
-            </div>
-            <div hidden>
-            <div class="storage-overview">
-                <div class="storage-bar-wrap">
-                    <div class="storage-bar-track">
-                        <div class="storage-bar-fill" id="storage-bar-fill"></div>
-                    </div>
-                    <div class="storage-info">
-                        <span id="storage-used">—</span>
-                        <span class="storage-sep">/</span>
-                        <span id="storage-total">—</span>
-                        <span class="storage-pct" id="storage-pct"></span>
-                    </div>
-                </div>
-            <div class="folder-tree" id="folder-tree">
-                <div class="folder-tree-loading">Loading folders...</div>
-            </div>
-            </div>
-            </div>
         </section>
 
-        <!-- text text -->
-        <section class="home-section">
-            <div class="section-header">
-                <h2 class="section-title">Recent Slides</h2>
-                <a href="/ai" class="section-link">View All</a>
-            </div>
-            <div class="recent-grid" id="recent-grid">
-                <div class="recent-empty">Loading...</div>
-            </div>
-        </section>
-
-        <!-- text text -->
         <section class="home-section">
             <h2 class="section-title">Quick Actions</h2>
             <div class="quick-actions">
@@ -236,8 +28,8 @@
                     <div class="quick-icon">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>
                     </div>
-                    <span class="quick-label">Open AI</span>
-                    <span class="quick-desc">AI analysis workspace</span>
+                    <span class="quick-label">Open AI Viewer</span>
+                    <span class="quick-desc">Review model results</span>
                 </a>
                 <a href="#" class="quick-card" id="quick-upload" onclick="event.preventDefault(); window.open('/upload?path=', 'upload_popup', 'width=560,height=640,resizable=yes,scrollbars=yes');">
                     <div class="quick-icon">
@@ -262,6 +54,16 @@
                 </a>
             </div>
         </section>
+        <section class="home-section">
+            <div class="section-header">
+                <h2 class="section-title">Recent Slides</h2>
+                <a href="/ai" class="section-link">View All</a>
+            </div>
+            <div class="recent-grid" id="recent-grid">
+                <div class="recent-empty">Loading...</div>
+            </div>
+        </section>
+
     </main>
 
     <footer class="home-footer">
@@ -270,7 +72,7 @@
         <a class="home-information-link" href="/ai-guide.html">Important Information</a>
     </footer>
 
-    <script src="js/shared-header.js?v=20260901-01"></script>
-    <script src="js/home.js?v=20261229-cps-groups"></script>
+    <script src="js/shared-header.js?v=20261229-projects"></script>
+    <script type="module" src="js/home.js?v=20261229-projects"></script>
 </body>
 </html>

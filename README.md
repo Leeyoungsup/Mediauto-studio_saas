@@ -2,7 +2,16 @@
 
 Current version: **3.3.2**. See [CHANGELOG.md](CHANGELOG.md) and [docs/VERSIONING.md](docs/VERSIONING.md).
 
-병원 온프레미스(On-Premise) 배포용 디지털 병리 WSI(Whole Slide Image) 뷰어 + AI 분석 플랫폼.
+디지털 병리 AI 모델을 프로젝트 단위로 검토하는 웹 플랫폼입니다. 개발팀이 준비한 모델을 검토자가 실제 슬라이드에서 사용하고, 결과와 사용성에 대한 의견을 남겨 다음 모델 개선에 활용합니다.
+
+## AI 프로젝트 검토 흐름
+
+1. **프로젝트 준비** — Admin 또는 Doctor가 AI Projects에서 검토할 모델과 슬라이드를 준비합니다. 프로젝트 설명에 검토할 모델 버전과 확인할 작업을 적습니다.
+2. **결과 확인** — 검토자는 AI Viewer에서 슬라이드를 열어 결과를 확인합니다. 비교할 때는 영역, 모델, Confidence를 기록합니다.
+3. **피드백** — 편집 권한이 있는 검토자는 Tissue Annotation의 슬라이드·영역 메모 또는 Cell Annotation의 패치 메모에 구체적인 관찰 내용을 남깁니다. [메모 작성 예시](docs/PAGE_FEATURE_GUIDE.md#12-ai-프로젝트-검토-의견-남기기)를 참고하세요.
+4. **재검토** — 개발팀은 이전에 지적된 위치에서 같은 조건으로 결과를 비교하고 개선 여부를 기록합니다.
+
+현재 프로젝트 목록 API는 로그인한 사용자에게 프로젝트 목록을 반환합니다. 외부 검토자에게 공개할 데이터의 범위는 배포 전에 확인하세요. 프로젝트 선택 화면 자체는 접근 권한을 제한하지 않습니다.
 
 PyQt5 기반 데스크톱 앱(MeDICus Studio)의 코어 로직을 FastAPI 백엔드 + Vanilla JS 프론트엔드로 포팅한 웹 버전. 단일 프로세스에서 멀티 사용자, 멀티 AI 모델, 대용량 WSI(최대 20 GB)를 다루기 위해 CPU 파티셔닝·뷰어 우선순위 게이팅·idle-aware 자동 추론·HMAC 체인 감사 로그까지 담고 있다.
 
@@ -41,6 +50,7 @@ PyQt5 기반 데스크톱 앱(MeDICus Studio)의 코어 로직을 FastAPI 백엔
 │   ├── requirements.txt           # Python 의존성
 │   ├── .secrets.json              # 0600, JWT/암호화/pepper 영속화 (gitignore)
 │   ├── app/
+│   │   ├── frontend.py            # 페이지 경로, 이전 주소 리디렉션, 정적 파일 캐시
 │   │   ├── config.py              # 시크릿 로딩, 디렉토리, JWT, 업로드 한계
 │   │   ├── database.py            # PostgreSQL 연결 상태와 document API 제공
 │   │   ├── models.py              # User 모델, bcrypt + pepper, UserRole / ApprovalStatus
@@ -86,18 +96,25 @@ PyQt5 기반 데스크톱 앱(MeDICus Studio)의 코어 로직을 FastAPI 백엔
 │   ├── index.html                 # 토큰 확인 → 리다이렉트
 │   ├── login.html                 # 로그인 / 회원가입 / MFA
 │   ├── home.html                  # 대시보드
+│   ├── project.html               # AI 프로젝트 목록 및 설정
 │   ├── upload.html                # 청크 업로드 다이얼로그
 │   ├── app.html                   # 메인 뷰어
 │   ├── admin.html                 # 관리자 페이지 (승인/사용자/활동 로그)
 │   ├── version.html               # 검색 가능한 전체 릴리스 이력
 │   ├── css/
 │   │   ├── style.css              # 메인 + 반응형 (≤900px drawer)
-│   │   ├── home.css               # 대시보드 전용
+│   │   ├── home.css               # 대시보드와 AI 프로젝트
 │   │   ├── admin.css              # 관리자 전용
 │   │   └── version.css            # 버전 이력 페이지
 │   └── js/
 │       ├── api.js                 # REST 클라이언트 + JWT 자동 관리 + 미디어 티켓
-│       ├── home.js                # 대시보드 로직
+│       ├── home.js                # 최근 슬라이드 및 대시보드
+│       ├── project-charts.js      # 프로젝트·병원별 슬라이드 차트
+│       ├── project-session.js     # Home과 AI Projects의 세션 및 API 요청
+│       ├── projects.js            # 프로젝트 목록, 편집, 작업공간 선택
+│       ├── project-ai.js          # 프로젝트 모델 설정, 저장 필드 및 요약
+│       ├── project-gate.js        # AI와 Annotation의 공통 프로젝트 선택기
+│       ├── slide-selection.js     # 슬라이드 목록 드래그 선택
 │       ├── app.js                 # 메인 앱 (뷰어 + AI + annotation + UX)
 │       ├── tile-viewer.js         # Canvas 타일 렌더러 (3-stage, fallback, fade-in)
 │       ├── visualization.js       # AI 결과 다이얼로그 (4탭) + PDF export

@@ -13,8 +13,8 @@
             }
         })();
     </script>
-    <link rel="stylesheet" href="css/shared-header.css?v=20260901-01">
-    <link rel="stylesheet" href="css/style.css?v=20261229-stomach-cps">
+    <link rel="stylesheet" href="css/shared-header.css?v=20261229-projects">
+    <link rel="stylesheet" href="css/style.css?v=20261229-projects">
 </head>
 <body>
     <!-- ═══ text ═══ -->
@@ -45,31 +45,6 @@
     </header>
     <div id="mobile-backdrop"></div>
     <div id="shared-header-root"></div>
-    <header id="project-mode-header" class="project-mode-header" hidden>
-        <div class="project-mode-header-inner">
-            <a href="/home" class="project-mode-brand">
-                <img src="assets/logo.png" alt="MeDIAuto Studio" class="project-mode-logo">
-            </a>
-            <nav class="project-mode-nav">
-                <a href="/home" class="project-mode-nav-item">Home</a>
-                <a href="/project" class="project-mode-nav-item">Project</a>
-                <a href="/ai" class="project-mode-nav-item active">AI</a>
-                <div class="project-mode-nav-menu">
-                    <button type="button" class="project-mode-nav-item project-mode-nav-parent" aria-haspopup="true" aria-expanded="false">Annotation</button>
-                    <div class="project-mode-nav-submenu" role="menu">
-                        <a href="/tissue-annotation" class="project-mode-nav-subitem" role="menuitem">Tissue</a>
-                        <a href="/cell-annotation" data-cell-annotation-link class="project-mode-nav-subitem" role="menuitem">Cell</a>
-                    </div>
-                </div>
-                <a href="/admin" class="project-mode-nav-item" id="project-link-admin" hidden>Admin</a>
-            </nav>
-            <div class="project-mode-user-info">
-                <span id="project-user-name"></span>
-                <span id="project-user-role" class="project-mode-role"></span>
-                <button id="project-btn-logout" class="project-mode-logout" type="button">Logout</button>
-            </div>
-        </div>
-    </header>
 
     <!-- ═══ text ═══ -->
     <nav id="toolbar">
@@ -196,8 +171,8 @@
             <div class="project-gate-inner">
                 <div class="project-gate-header">
                     <div>
-                        <h1>Projects</h1>
-                        <p>Select a project to open in AI.</p>
+                        <h1>AI Viewer</h1>
+                        <p>Choose a project to review AI results on its slides.</p>
                     </div>
                 </div>
                 <section class="project-gate-stats" aria-label="Project summary" hidden>
@@ -755,7 +730,7 @@
         </div>
     </div>
 
-    <script src="js/shared-header.js?v=20260901-01"></script>
-    <script type="module" src="js/app.js?v=20261229-stomach-cps"></script>
+    <script src="js/shared-header.js?v=20261229-projects"></script>
+    <script type="module" src="js/app.js?v=20261229-projects"></script>
 </body>
 </html>

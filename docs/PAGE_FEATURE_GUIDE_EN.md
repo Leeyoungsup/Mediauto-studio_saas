@@ -17,7 +17,7 @@ The screenshots in this guide are the de-identified versions prepared for public
 ## Overall Workflow
 
 1. Create an account and wait for administrator approval.
-2. Create a working project from Home or Project.
+2. Choose a project in AI Projects. Admins and doctors can create projects.
 3. Upload slides to the project.
 4. Open the required AI, Tissue Annotation, or Cell Annotation workspace.
 5. Select a slide and perform analysis or annotation.
@@ -98,10 +98,9 @@ After signing in, the following menus are available at the top of most pages.
 
 | Menu | Description |
 | --- | --- |
-| Home | View storage usage, recent slides, and project status. |
-| Project | Create projects and edit project settings. |
-| Data Linkage | View slides from the same case together with clinical information. |
-| AI | Open the AI analysis workspace. |
+| Home | View recent slides and project charts. |
+| AI Projects | Open projects and manage settings. |
+| AI Viewer | Review slides and AI results. |
 | Annotation → Tissue Annotation | Open the tissue-region annotation workspace. |
 | Annotation → Cell Annotation | Open the patch-based cell annotation workspace. |
 | Admin | Manage users and system workers. Available only to Admin users. |
@@ -122,21 +121,7 @@ After signing in, the following menus are available at the top of most pages.
 
 ### Purpose
 
-Home is the first dashboard displayed after sign-in. It provides storage usage, recent work, project status, and shortcuts to frequently used features.
-
-![Home dashboard showing storage, recent slides, quick actions, and project status](../figure/manual-redacted/02-home/01-dashboard.png)
-
-*Figure 4. Home dashboard*
-
-### Check Storage Usage
-
-The storage area at the top of the page shows:
-
-- Currently used storage
-- Total available storage
-- Percentage used
-
-If the storage is nearly full, contact an administrator before uploading new slides.
+Home shows slide counts by project and hospital. Hover over a chart to see the counts. Select `Open Projects` to browse projects.
 
 ### Reopen a Recent Slide
 
@@ -157,47 +142,11 @@ Each card may show the file name, size, last activity time, and work status.
 
 Upload or Admin may not be displayed for every role.
 
-### Check Project Status
-
-The project area provides:
-
-- Project name and status
-- Hospital or organization
-- Owner
-- Number of slides
-- Charts by project and hospital
-- Navigation to the full project list
-
-Hover over a chart item to display its detailed count.
-
-### Open a Project
-
-1. Select `Open` for the project you want to use.
-2. Choose a workspace in the dialog:
-
-   - `AI`
-   - `Tissue Annotation`
-   - `Cell Annotation`
-
-3. The slide list for the selected workspace opens.
-
-### View or Edit Project Information
-
-- Select `Info` or the Edit action.
-- Review the title, hospital, department, owner, status, due date, and description.
-- Admin and Doctor users can edit this information.
-
 ---
 
-## 4. Project Page
+## 4. AI Projects Page
 
-### Page URL
-
-`/project`
-
-### Purpose
-
-Use this page to create projects and manage project-specific work information and automatic AI settings. It resembles the Home dashboard but focuses on project administration.
+Open `/project` to see the project name, hospital, owner, status, slide count and default AI models. Select `Open` to choose AI Viewer, Tissue Annotation or Cell Annotation. Admins and doctors can edit project details and settings through `Info`.
 
 ![Project page showing the project list and status overview](../figure/manual-redacted/03-project/01-project-list.png)
 
@@ -1207,80 +1156,17 @@ A Labeler can edit cells when Annotation is Running or Review is Rejected. A Lab
 
 ---
 
-## 12. Data Linkage Page
+## 12. Giving Feedback on AI Projects
 
-### Page URL
+After reviewing results in AI Viewer, open the same project and slide in Tissue Annotation or Cell Annotation if you have permission to add notes.
 
-`/data-linkage`
+- **Model results** — Use a slide memo for general observations or an annotation or patch memo for a specific location. Include the model, version, confidence threshold and region.
+- **Usability** — Describe your task, the steps you took, what you expected and what happened. Omit patient identifiers.
+- **Follow-up** — Check the same location under the same conditions after a model update. Record changes in a reply where available.
 
-### Purpose
+Example — “Breast CPS Test B, confidence 0.10. Overlapping markers made it difficult to count cells in the selected region. They still overlapped after zooming in.”
 
-View slides belonging to the same case and enter clinical information shared by the case.
-
-![Data Linkage page showing related slides and clinical information](../figure/manual-redacted/09-data-linkage/01-case-clinical-information.png)
-
-*Figure 42. Data Linkage case and clinical information*
-
-### Search for a Case
-
-1. Select Project if needed.
-2. Select Hospital if needed.
-3. Enter a term in `Sample No`.
-4. Select `Search` or press Enter.
-5. Select 15, 30, or 50 rows per page.
-
-### Sort the List
-
-Select a heading to sort by Case ID, availability of Clinical Information, or Last Activity. Select it again to reverse the order.
-
-### Select a Case
-
-The right side shows:
-
-- Year
-- Sample ID
-- Thumbnails of linked slides
-- Currently selected slide
-- Clinical information fields
-
-### Review Linked Slides
-
-- Select a thumbnail to change the preview.
-- Use the mouse wheel to zoom around the pointer.
-- Drag the preview to pan.
-- Use `+` and `-` to zoom.
-- Use the `H` button to reset the view.
-- Use the `[]` button to fit the slide.
-
-`H` and `[]` are on-screen buttons, not keyboard shortcuts.
-
-### Enter Clinical Information
-
-- ER proportion score
-- ER intensity score
-- PR proportion score
-- PR intensity score
-- Ki67 index
-- PD-L1 CPS score
-- ISH for HER2
-- IHC for C-erbB2
-
-If a value is unavailable or not applicable, use `na` according to your organization's data-entry rule.
-
-### Save
-
-1. Enter or edit values.
-2. Confirm the `Not saved` indicator.
-3. Select `Save`.
-4. Confirm completion before opening another case.
-
-The page warns you if you try to leave with unsaved changes.
-
-### Important Notes
-
-- Clinical information can be shared across the case rather than stored independently per slide.
-- A change may appear on other linked marker slides.
-- Follow the project's or organization's required score format.
+Viewer accounts are read-only. Share feedback with the project owner if you cannot write a memo. Memos do not automatically track model versions.
 
 ---
 

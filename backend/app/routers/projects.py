@@ -3,8 +3,10 @@
 import asyncio
 import os
 import shutil
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 
@@ -85,37 +87,90 @@ async def list_projects():
     list_projects_out = []
     inventory = await asyncio.to_thread(_project_inventory)
     for project_name, int_slide_count, int_folder_count in inventory:
+        metrics = dict_metrics.get(project_name, {})
         list_projects_out.append({
             "name": project_name,
             "path": project_name,
             "slide_count": int_slide_count,
             "folder_count": int_folder_count,
-            "annotation_count": dict_metrics.get(project_name, {}).get("annotation_count", 0),
-            "review_count": dict_metrics.get(project_name, {}).get("review_count", 0),
-            "termination_count": dict_metrics.get(project_name, {}).get("termination_count", 0),
-            "reviewed_count": dict_metrics.get(project_name, {}).get("reviewed_count", 0),
-            "in_progress_count": dict_metrics.get(project_name, {}).get("in_progress_count", 0),
-            "ai_analyzed_count": dict_metrics.get(project_name, {}).get("ai_analyzed_count", 0),
+            "annotation_count": metrics.get("annotation_count", 0),
+            "review_count": metrics.get("review_count", 0),
+            "termination_count": metrics.get("termination_count", 0),
+            "reviewed_count": metrics.get("reviewed_count", 0),
+            "in_progress_count": metrics.get("in_progress_count", 0),
+            "ai_analyzed_count": metrics.get("ai_analyzed_count", 0),
             "info": project_public_info(dict_infos.get(project_name)),
         })
     return {"projects": list_projects_out}
+
+
+@dataclass
+class ProjectForm:
+    """Form fields shared by project creation and editing."""
+
+    title: Annotated[str, Form()] = ""
+    institution: Annotated[str, Form()] = ""
+    department: Annotated[str, Form()] = ""
+    owner: Annotated[str, Form()] = ""
+    status: Annotated[str, Form()] = "active"
+    due_date: Annotated[str, Form()] = ""
+    description: Annotated[str, Form()] = ""
+    project_ai_enabled: Annotated[bool, Form()] = False
+    project_ai_tasks_json: Annotated[str, Form()] = "[]"
+    annotation_ai_enabled: Annotated[bool, Form()] = False
+    annotation_ai_key: Annotated[str, Form()] = ""
+
+    def annotation_changed(self, previous):
+        if previous is None:
+            return True
+        previous_ai = previous.get("annotation_ai") or {}
+        return (
+            bool(previous.get("annotation_ai_enabled")) != self.annotation_ai_enabled
+            or str(previous_ai.get("key") or "") != self.annotation_ai_key
+        )
+
+    async def save(self, name: str, previous=None) -> dict:
+        """Persist the project and return the corresponding audit snapshot."""
+        tasks = parse_ai_tasks_json(self.project_ai_tasks_json)
+        title = self.title or name
+        await upsert_project_info(
+            str_project_path=name,
+            str_title=title,
+            str_institution=self.institution,
+            str_department=self.department,
+            str_owner=self.owner,
+            str_status=self.status,
+            str_due_date=self.due_date,
+            str_description=self.description,
+            bool_project_ai_enabled=self.project_ai_enabled,
+            list_project_ai_tasks=tasks,
+            bool_annotation_ai_enabled=self.annotation_ai_enabled,
+            str_annotation_ai_key=self.annotation_ai_key,
+        )
+        classes = []
+        if self.annotation_changed(previous):
+            classes = sync_project_cell_annotation_classes(name, self.annotation_ai_enabled, self.annotation_ai_key)
+        return {
+            "title": title,
+            "institution": self.institution,
+            "department": self.department,
+            "owner": self.owner,
+            "status": self.status,
+            "due_date": self.due_date,
+            "description": self.description,
+            "project_ai_enabled": self.project_ai_enabled,
+            "project_ai_tasks": tasks,
+            "annotation_ai_enabled": self.annotation_ai_enabled,
+            "annotation_ai_key": self.annotation_ai_key,
+            "cell_annotation_classes": classes,
+        }
 
 
 @router.post("/project/create", dependencies=[Depends(require_role(UserRole.ADMIN, UserRole.DOCTOR))])
 async def create_project(
     request: Request,
     name: str = Form(...),
-    title: str = Form(""),
-    institution: str = Form(""),
-    department: str = Form(""),
-    owner: str = Form(""),
-    status: str = Form("active"),
-    due_date: str = Form(""),
-    description: str = Form(""),
-    project_ai_enabled: bool = Form(False),
-    project_ai_tasks_json: str = Form("[]"),
-    annotation_ai_enabled: bool = Form(False),
-    annotation_ai_key: str = Form(""),
+    form: ProjectForm = Depends(),
     dict_user: dict = Depends(get_current_user),
 ):
     name = safe_filename(name)
@@ -123,43 +178,14 @@ async def create_project(
     if target.exists():
         raise HTTPException(400, "Project already exists")
     target.mkdir(parents=True, exist_ok=True)
-    list_project_ai_tasks = parse_ai_tasks_json(project_ai_tasks_json)
-    await upsert_project_info(
-        str_project_path=name,
-        str_title=title or name,
-        str_institution=institution,
-        str_department=department,
-        str_owner=owner,
-        str_status=status,
-        str_due_date=due_date,
-        str_description=description,
-        bool_project_ai_enabled=project_ai_enabled,
-        list_project_ai_tasks=list_project_ai_tasks,
-        bool_annotation_ai_enabled=annotation_ai_enabled,
-        str_annotation_ai_key=annotation_ai_key,
-    )
-    list_cell_classes = sync_project_cell_annotation_classes(name, annotation_ai_enabled, annotation_ai_key)
+    after = await form.save(name)
     await _log_event(
-        request,
-        dict_user,
+        request, dict_user,
         str_action="project.create",
         str_resource_type="project",
         str_resource_id=name,
         str_detail=f"Created project {name}",
-        dict_after={
-            "title": title or name,
-            "institution": institution,
-            "department": department,
-            "owner": owner,
-            "status": status,
-            "due_date": due_date,
-            "description": description,
-            "project_ai_enabled": bool(project_ai_enabled),
-            "project_ai_tasks": list_project_ai_tasks,
-            "annotation_ai_enabled": bool(annotation_ai_enabled),
-            "annotation_ai_key": annotation_ai_key,
-            "cell_annotation_classes": list_cell_classes,
-        },
+        dict_after=after,
     )
     return {"status": "created", "name": name, "path": name}
 
@@ -168,74 +194,25 @@ async def create_project(
 async def update_project(
     request: Request,
     name: str = Form(...),
-    title: str = Form(""),
-    institution: str = Form(""),
-    department: str = Form(""),
-    owner: str = Form(""),
-    status: str = Form("active"),
-    due_date: str = Form(""),
-    description: str = Form(""),
-    project_ai_enabled: bool = Form(False),
-    project_ai_tasks_json: str = Form("[]"),
-    annotation_ai_enabled: bool = Form(False),
-    annotation_ai_key: str = Form(""),
+    form: ProjectForm = Depends(),
     dict_user: dict = Depends(get_current_user),
 ):
     name = safe_filename(name)
     target = safe_subpath(name)
-    dict_before = None
-    bool_annotation_ai_changed = True
+    before = None
     if is_db_connected():
-        db = get_db()
-        dict_before = project_public_info(await db.project_infos.find_one({"str_project_path": name}))
-        dict_before_ai = (dict_before or {}).get("annotation_ai") or {}
-        bool_annotation_ai_changed = (
-            bool((dict_before or {}).get("annotation_ai_enabled")) != bool(annotation_ai_enabled)
-            or str(dict_before_ai.get("key") or "") != str(annotation_ai_key or "")
-        )
+        before = project_public_info(await get_db().project_infos.find_one({"str_project_path": name}))
     if not target.exists() or not target.is_dir():
         raise HTTPException(404, "Project not found")
-    list_project_ai_tasks = parse_ai_tasks_json(project_ai_tasks_json)
-    await upsert_project_info(
-        str_project_path=name,
-        str_title=title or name,
-        str_institution=institution,
-        str_department=department,
-        str_owner=owner,
-        str_status=status,
-        str_due_date=due_date,
-        str_description=description,
-        bool_project_ai_enabled=project_ai_enabled,
-        list_project_ai_tasks=list_project_ai_tasks,
-        bool_annotation_ai_enabled=annotation_ai_enabled,
-        str_annotation_ai_key=annotation_ai_key,
-    )
-    list_cell_classes = (
-        sync_project_cell_annotation_classes(name, annotation_ai_enabled, annotation_ai_key)
-        if bool_annotation_ai_changed else []
-    )
+    after = await form.save(name, before)
     await _log_event(
-        request,
-        dict_user,
+        request, dict_user,
         str_action="project.update",
         str_resource_type="project",
         str_resource_id=name,
         str_detail=f"Updated project {name}",
-        dict_before=dict_before,
-        dict_after={
-            "title": title or name,
-            "institution": institution,
-            "department": department,
-            "owner": owner,
-            "status": status,
-            "due_date": due_date,
-            "description": description,
-            "project_ai_enabled": bool(project_ai_enabled),
-            "project_ai_tasks": list_project_ai_tasks,
-            "annotation_ai_enabled": bool(annotation_ai_enabled),
-            "annotation_ai_key": annotation_ai_key,
-            "cell_annotation_classes": list_cell_classes,
-        },
+        dict_before=before,
+        dict_after=after,
     )
     return {"status": "saved", "name": name, "path": name}
 

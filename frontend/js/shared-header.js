@@ -59,25 +59,6 @@
         }
     }
 
-    function syncStaticCellAnnotationLinks(canUseCellAnnotation) {
-        document.querySelectorAll('[data-cell-annotation-link]').forEach((link) => {
-            if (canUseCellAnnotation) {
-                link.href = '/cell-annotation';
-                link.classList.remove('disabled');
-                link.removeAttribute('aria-disabled');
-                link.removeAttribute('tabindex');
-                link.removeAttribute('title');
-            } else {
-                link.href = '#';
-                link.classList.add('disabled');
-                link.setAttribute('aria-disabled', 'true');
-                link.setAttribute('tabindex', '-1');
-                link.setAttribute('title', 'Unavailable');
-                link.addEventListener('click', (event) => event.preventDefault());
-            }
-        });
-    }
-
     function render(options = {}) {
         const root = document.getElementById(options.rootId || 'shared-header-root');
         if (!root) return null;
@@ -90,17 +71,7 @@
             : 'viewer';
         const name = user.str_name || user.str_login_id || '';
         const showAdmin = options.showAdmin ?? role === 'admin';
-        const canUseCellAnnotation = true;
         const annotationActive = active === 'annotation' || active === 'tissue-annotation' || active === 'cell-annotation';
-        const cellClass = [
-            'shared-nav-subitem',
-            active === 'cell-annotation' ? 'active' : '',
-            canUseCellAnnotation ? '' : 'disabled',
-        ].filter(Boolean).join(' ');
-        const cellAttrs = canUseCellAnnotation
-            ? 'href="/cell-annotation"'
-            : 'href="#" aria-disabled="true" tabindex="-1" title="Unavailable"';
-
         root.innerHTML = `
             <header class="shared-header">
                 <div class="shared-header-inner">
@@ -112,14 +83,13 @@
                     </div>
                     <nav class="shared-nav" aria-label="Primary">
                         <a href="/home" class="shared-nav-item ${active === 'home' ? 'active' : ''}">Home</a>
-                        <a href="/project" class="shared-nav-item ${active === 'project' ? 'active' : ''}">Project</a>
-                        <a href="/data-linkage" class="shared-nav-item ${active === 'data-linkage' ? 'active' : ''}">Data Linkage</a>
-                        <a href="/ai" class="shared-nav-item ${active === 'viewer' ? 'active' : ''}">AI</a>
+                        <a href="/project" class="shared-nav-item ${active === 'project' ? 'active' : ''}">AI Projects</a>
+                        <a href="/ai" class="shared-nav-item ${active === 'viewer' ? 'active' : ''}">AI Viewer</a>
                         <div class="shared-nav-menu">
                             <button type="button" class="shared-nav-item shared-nav-parent ${annotationActive ? 'active' : ''}" aria-haspopup="true" aria-expanded="false">Annotation</button>
                             <div class="shared-nav-submenu" role="menu">
                                 <a href="/tissue-annotation" class="shared-nav-subitem ${active === 'tissue-annotation' || active === 'annotation' ? 'active' : ''}" role="menuitem">Tissue</a>
-                                <a ${cellAttrs} class="${cellClass}" role="menuitem">Cell</a>
+                                <a href="/cell-annotation" class="shared-nav-subitem ${active === 'cell-annotation' ? 'active' : ''}" role="menuitem">Cell</a>
                             </div>
                         </div>
                         ${showAdmin ? `<a href="/admin" class="shared-nav-item ${active === 'admin' ? 'active' : ''}">Admin</a>` : ''}
@@ -135,10 +105,6 @@
 
         const logout = root.querySelector('.shared-logout');
         logout?.addEventListener('click', options.logout || defaultLogout);
-        root.querySelectorAll('.shared-nav-subitem.disabled').forEach((item) => {
-            item.addEventListener('click', (event) => event.preventDefault());
-        });
-        syncStaticCellAnnotationLinks(canUseCellAnnotation);
         loadVersion(root);
         return root;
     }

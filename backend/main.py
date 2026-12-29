@@ -83,10 +83,10 @@ for _dp in _dll_paths:
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, RedirectResponse, Response
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import Response
+from app.frontend import mount_frontend
 
 from app.csrf import CSRFMiddleware
 from app.rate_limit import RateLimitMiddleware
@@ -239,32 +239,6 @@ app.include_router(tiles.router, prefix="/api/tiles", tags=["tiles"])
 app.include_router(ai.router, prefix="/api/ai", tags=["ai"])
 app.include_router(ai.media_router, prefix="/api/ai", tags=["ai-media"])
 
-# text text text text
-# text: .js/.html/.css text Cache-Control: no-cache text text text.
-# ETag/Last-Modified text 304 text text text text text text text text.
-# text text text text text JS text text text api text text text
-# text "text text text text text" text text.
-FRONTEND_DIR = Path(__file__).parent.parent / "frontend"
-
-
-class NoCacheStaticFiles(StaticFiles):
-    async def get_response(self, path: str, scope):
-        response = await super().get_response(path, scope)
-        str_lower = path.lower()
-        if str_lower.endswith((".js", ".mjs", ".html", ".css")):
-            # All deployed JS/CSS imports carry an explicit version query
-            # parameter (for example ``app.js?v=...``).  Those immutable
-            # assets do not need a conditional request on every page change;
-            # revalidating them through the public domain added ~200–300 ms
-            # per asset before the browser could execute the page.
-            query = scope.get("query_string", b"")
-            bool_versioned_asset = b"v=" in query
-            if bool_versioned_asset and not str_lower.endswith(".html"):
-                response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
-            else:
-                response.headers["Cache-Control"] = "no-cache, must-revalidate"
-        return response
-
 
 @app.get("/api/health")
 async def health_check():
@@ -286,41 +260,4 @@ async def chrome_devtools_probe():
     return Response(status_code=204)
 
 
-_DICT_PAGE_ROUTES = {
-    "home": "home.html",
-    "project": "project.html",
-    "data-linkage": "data-linkage.html",
-    "ai": "app.html",
-    "annotation": "annotation.html",
-    "tissue-annotation": "annotation.html",
-    "cell-annotation": "cell-annotation.html",
-    "admin": "admin.html",
-    "login": "login.html",
-    "profile": "profile.html",
-    "version": "version.html",
-    "upload": "upload.html",
-}
-
-
-def _frontend_page_response(str_page: str) -> FileResponse:
-    return FileResponse(
-        FRONTEND_DIR / _DICT_PAGE_ROUTES[str_page],
-        headers={"Cache-Control": "no-cache, must-revalidate"},
-    )
-
-
-for _clean_path, _html_file in _DICT_PAGE_ROUTES.items():
-    async def _serve_frontend_page(str_page: str = _clean_path):
-        return _frontend_page_response(str_page)
-
-    async def _redirect_legacy_page(request: Request, str_page: str = _clean_path):
-        str_query = request.url.query
-        str_url = f"/{str_page}" + (f"?{str_query}" if str_query else "")
-        return RedirectResponse(url=str_url, status_code=308)
-
-    app.get(f"/{_clean_path}", include_in_schema=False)(_serve_frontend_page)
-    app.get(f"/{_html_file}", include_in_schema=False)(_redirect_legacy_page)
-
-
-if FRONTEND_DIR.exists():
-    app.mount("/", NoCacheStaticFiles(directory=str(FRONTEND_DIR), html=True), name="frontend")
+mount_frontend(app)
