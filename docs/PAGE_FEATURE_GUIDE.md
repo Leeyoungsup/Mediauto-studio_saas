@@ -144,7 +144,7 @@
 
 ## 4. AI Products 페이지
 
-`/project`에서 제품군별로 AI를 탐색합니다. 카드에 표시된 그림은 AI로 생성한 예시입니다. 제품 설명과 검토 항목을 읽고 슬라이드 모음을 선택하면 AI Viewer가 열립니다. 유방과 위 PD-L1은 장기별로 두 모음을 한 카드에 표시합니다. Dicom, Philips, Unstain(skin)은 Annotation에서만 표시합니다.
+`/project`에서 제품군별로 AI를 탐색합니다. 로그인 후 제품 카드에서 각 슬라이드 모음의 실제 조직 영역을 확인합니다. 원본 파일이나 검토한 타일이 바뀌면 해당 이미지는 표시하지 않습니다. VS General IHC 카드에는 변환 전 IHC 조직이 표시됩니다. 제품 설명과 검토 항목을 읽고 슬라이드 모음을 선택하면 AI Viewer가 열립니다. 유방과 위 PD-L1은 장기별로 두 모음을 한 카드에 표시합니다. Dicom, Philips, Unstain(skin)은 Annotation에서만 표시합니다.
 
 `Project list`에서 프로젝트 이름, 병원, 담당자, 상태, 슬라이드 수, 기본 AI 모델을 확인합니다. `Open`을 누르면 AI Viewer, Tissue Annotation, Cell Annotation 중 작업공간을 선택할 수 있습니다. Admin과 Doctor는 `Info`에서 설명과 설정을 수정할 수 있습니다.
 

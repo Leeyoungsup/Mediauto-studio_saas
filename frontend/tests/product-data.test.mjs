@@ -18,7 +18,7 @@ test('PD-L1 collections stay individually addressable under the correct organ', 
     const paths = ['KP PD-L1(Breast)', 'leica_pd-l1_st_mqkbqqym', 'pd-l1_br_mssfc5z7', 'IHC(PD-L1)'];
     const cards = buildCatalog(paths.map(path => ({ path })));
     assert.deepEqual(cards.map(c => [c.title, ...c.datasets.map(d => d.path)]),
-        [['Breast', paths[2], paths[0]], ['Stomach', paths[3], paths[1]]]);
+        [['Quanti Stomach PDL1', paths[3], paths[1]], ['Quanti Breast PDL1', paths[2], paths[0]]]);
     assert.equal(buildCatalog([{ path: paths[0] }])[0].datasets.length, 1);
 });
 
@@ -28,4 +28,16 @@ test('new collections use their own editable description and no unrelated illust
     assert.equal(card.summary, 'Review');
     assert.equal(card.image, undefined);
     assert.deepEqual(buildCatalog([]), []);
+});
+
+test('marker collections are shared with Virtual Stain only when configured', () => {
+    const info = { project_ai_enabled: true, project_ai_tasks: [{ model: 'VS IHC' }] };
+    const projects = [{ path: 'IHC(HER2)', info }, { path: 'IHC(ER,PR)' }, { path: 'IHC(KI-67)' }];
+    const [ihc, vs] = buildCatalog(projects);
+    assert.equal(ihc.title, 'Quanti Breast IHC');
+    assert.equal(ihc.datasets.length, 3);
+    assert.equal(vs.title, 'VS General IHC');
+    assert.deepEqual(vs.datasets.map(item => item.path), ['IHC(HER2)']);
+    info.project_ai_enabled = false;
+    assert.equal(buildCatalog(projects).length, 1);
 });

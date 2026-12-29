@@ -13,65 +13,58 @@ export function isAiProject(project) {
     return !isAnnotationPath(project.path || project.name);
 }
 
+const breastMarkers = [['IHC(HER2)', 'HER2'], ['IHC(ER,PR)', 'ER / PR'], ['IHC(KI-67)', 'Ki-67']];
 const products = [
     {
-        family: 'Quanti PD-L1', title: 'Breast', image: 5,
-        datasets: [['pd-l1_br_mssfc5z7', 'Breast'], ['KP PD-L1(Breast)', 'KP']],
-        summary: 'Explore how PD-L1 models classify tumor and immune cells in breast tissue.',
-        review: 'Compare A, B and C on the same region. Which cells change class?',
+        family: 'Quanti IHC', title: 'Quanti Breast IHC',
+        datasets: breastMarkers,
+        summary: 'Quantify four breast markers used in molecular subtyping. Review HER2 membrane staining, ER and PR Allred scores, and the Ki-67 index.',
+        review: 'Check how detected cells contribute to the marker score.',
     },
     {
-        family: 'Quanti PD-L1', title: 'Stomach', image: 6,
+        family: 'Quanti PD-L1', title: 'Quanti Stomach PDL1',
         datasets: [['IHC(PD-L1)', 'NDPI'], ['leica_pd-l1_st_mqkbqqym', 'Leica']],
-        summary: 'Review gastric PD-L1 staining across two slide collections.',
-        review: 'Check the tumor boundary and nearby immune cells against the original stain.',
+        summary: 'Explore gastric PD-L1 staining and the tumor and immune cell counts used to calculate the combined positive score (CPS).',
+        review: 'Compare cell classifications with the original stain near tumor borders.',
     },
     {
-        family: 'Quanti IHC', title: 'ER / PR', image: 2,
-        datasets: [['IHC(ER,PR)']],
-        summary: 'Inspect estrogen and progesterone receptor staining in breast tissue.',
-        review: 'Compare weakly stained nuclei with the positive and negative detections.',
+        family: 'Quanti PD-L1', title: 'Quanti Breast PDL1',
+        datasets: [['pd-l1_br_mssfc5z7', 'Breast'], ['KP PD-L1(Breast)', 'KP']],
+        summary: 'Review PD-L1 expression in breast tissue. See how positive tumor and immune cell detections contribute to CPS.',
+        review: 'Compare models A, B and C on the same region and inspect cells that change class.',
     },
     {
-        family: 'Quanti IHC', title: 'HER2', image: 3,
-        datasets: [['IHC(HER2)']],
-        summary: 'Explore the pattern and intensity of HER2 membrane staining in breast tissue.',
-        review: 'Check how the overlay follows faint or incomplete membrane staining.',
+        family: 'Quanti HE', title: 'Quanti General HE',
+        datasets: [['HnE(BR)', 'Breast'], ['HnE(ST)', 'Stomach']],
+        summary: 'Explore tissue segmentation and cell detection across breast and stomach H&E whole-slide images.',
+        review: 'Compare the overlay with nuclei and surrounding tissue in crowded regions.',
     },
     {
-        family: 'Quanti IHC', title: 'Ki-67', image: 4,
-        datasets: [['IHC(KI-67)']],
-        summary: 'Review Ki-67 positive and negative nuclei in breast tissue.',
-        review: 'Inspect crowded areas for missed or duplicated nuclei before comparing counts.',
-    },
-    {
-        family: 'Quanti HE', title: 'Breast', image: 0,
-        datasets: [['HnE(BR)']],
-        summary: 'Explore tissue regions and cell detections on breast H&E slides.',
-        review: 'Follow the boundary between epithelial tissue and surrounding stroma.',
-    },
-    {
-        family: 'Quanti HE', title: 'Stomach', image: 1,
-        datasets: [['HnE(ST)']],
-        summary: 'Explore gastric glands and surrounding tissue on H&E slides.',
-        review: 'Compare the overlay with gland outlines in densely packed areas.',
+        family: 'Virtual Stain', title: 'VS General IHC', shared: true,
+        datasets: breastMarkers,
+        summary: 'View a virtual H&E rendering alongside the original IHC slide to examine tissue architecture in the same field.',
+        review: 'Open a slide and choose Virtual Stain to compare tissue boundaries. The preview shows the original IHC.',
     },
 ];
 
 export function buildCatalog(projects) {
-    const remaining = new Map(projects.filter(isAiProject).map(p => [p.path || p.name, p]));
+    const available = new Map(projects.filter(isAiProject).map(p => [p.path || p.name, p]));
+    const listed = new Set();
     const cards = [];
     for (const product of products) {
         const datasets = [];
         for (const [path, label] of product.datasets) {
-            const project = remaining.get(path);
+            const project = available.get(path);
             if (!project) continue;
+            if (product.shared && (!project.info?.project_ai_enabled ||
+                !project.info.project_ai_tasks?.some(task => task.model === 'VS IHC'))) continue;
             datasets.push({ path, label, project });
-            remaining.delete(path);
+            listed.add(path);
         }
         if (datasets.length) cards.push({ ...product, datasets });
     }
-    for (const [path, project] of remaining) {
+    for (const [path, project] of available) {
+        if (listed.has(path)) continue;
         cards.push({
             family: 'Projects', title: project.info?.title || path,
             summary: project.info?.description || 'Open the collection to review slides in AI Viewer.',

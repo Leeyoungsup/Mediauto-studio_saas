@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, Response
 
 from app import slide_store
 from app.auth import get_current_user, require_not_viewer, require_role
@@ -70,6 +70,16 @@ def _project_inventory():
             slides += sum(Path(name).suffix.lower() in settings.SUPPORTED_EXTENSIONS for name in files)
         inventory.append((project_dir.name, slides, folders))
     return inventory
+
+
+@router.get("/product-cover")
+def get_product_cover(project: str):
+    from app.product_covers import product_cover
+
+    data = product_cover(project)
+    if data is None:
+        raise HTTPException(404, "Slide preview unavailable")
+    return Response(data, media_type="image/jpeg", headers={"Cache-Control": "private, no-store"})
 
 
 @router.get("/projects")

@@ -1,7 +1,8 @@
-import { buildCatalog } from './product-data.js?v=20261229-catalog';
+import { buildCatalog } from './product-data.js?v=20261229-wsi';
 import { esc } from './common-utils.js?v=20261204-folder-icon';
+import { authFetch } from './project-session.js?v=20261229-catalog';
 
-function cardHtml({ family, title, image, summary, review, datasets }) {
+function cardHtml({ family, title, shared, summary, review, datasets }) {
     const links = datasets.map(({ path, label, project }) => {
         const count = project.slide_count ?? 0;
         return `<a href="/ai?path=${encodeURIComponent(path)}">
@@ -13,9 +14,10 @@ function cardHtml({ family, title, image, summary, review, datasets }) {
         const note = project.info?.description;
         return note ? `<p>${label ? esc(label) + ' · ' : ''}${esc(note)}</p>` : '';
     }).join('') : '';
-    const cover = image == null ? '' : `style="--x:${image % 3 * 50}%;--y:${Math.floor(image / 3) * 50}%"`;
+    const fields = review ? (shared ? datasets.slice(-1) : datasets).map(({ path, label }) =>
+        `<div class="product-field"><img data-cover="${esc(path)}" alt="${esc(label)} tissue" hidden><small>${esc(label)}</small></div>`).join('') : '';
     return `<article class="product-card">
-        <div class="product-cover" ${cover}><span>${esc(family)}</span></div>
+        <div class="product-cover">${fields}<span>${esc(family)}</span></div>
         <div class="product-copy">
             <h2>${esc(title)}</h2>
             <p>${esc(summary)}</p>
@@ -34,6 +36,25 @@ export function createCatalog() {
     const toggle = document.getElementById('product-toggle');
     let selected = 'All';
     let cards = [];
+    // Reuse authenticated JPEGs across filters and shared slide collections.
+    const previews = new Map();
+    async function showPreview(img) {
+        const path = img.dataset.cover;
+        if (!previews.has(path)) {
+            previews.set(path, authFetch('/slides/product-cover?project=' + encodeURIComponent(path))
+                .then(res => res?.ok ? res.blob() : null)
+                .then(blob => blob?.type === 'image/jpeg' ? URL.createObjectURL(blob) : null)
+                .catch(() => null));
+        }
+        const url = await previews.get(path);
+        if (!url) {
+            img.nextElementSibling.textContent += ' · Preview unavailable';
+            previews.delete(path);
+            return;
+        }
+        img.src = url;
+        img.hidden = false;
+    }
 
     toggle.addEventListener('click', () => {
         catalog.hidden = !catalog.hidden;
@@ -48,6 +69,7 @@ export function createCatalog() {
             `<button aria-pressed="${name === selected}">${esc(name)}</button>`).join('');
         grid.innerHTML = cards.filter(card => selected === 'All' || card.family === selected)
             .map(cardHtml).join('') || '<p>No AI products available.</p>';
+        grid.querySelectorAll('img[data-cover]').forEach(showPreview);
     }
     filters.addEventListener('click', event => {
         if (event.target.tagName !== 'BUTTON') return;
