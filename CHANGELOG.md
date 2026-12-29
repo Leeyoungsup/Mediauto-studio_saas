@@ -2,6 +2,278 @@
 
 All notable changes to MeDIAuto Studio are tracked here.
 
+Entries from 3.4.0 through 4.9.0 were reconstructed from Git history. Dates indicate the last commit in each group. See [the version map](docs/VERSIONING.md#reconstructed-history).
+
+## [4.9.1] - 2026-12-29
+
+### Changed
+
+- Choose Stomach or Breast from one Quanti PD-L1 card. Keep the Stomach Test C and Breast Test B previews.
+
+### Fixed
+
+- Keep KP PD-L1 (Breast) in Annotation and out of AI product listings and upload destinations. Restore consistent Annotation menu typography on Home.
+
+## [4.9.0] - 2026-12-29
+
+<!-- reconstructed -->
+
+### Added
+
+- Inspect Precise Stomach HE and Breast HE probability maps with single or multiple tissue classes, combined tumor maps and color legends.
+- Review scoring formulas, worked examples and class legends on Home and AI Products.
+- Submit feedback in Studio. Administrators can read messages by product, topic, author and submission time in Admin → Feedback.
+
+## [4.8.0] - 2026-12-29
+
+<!-- reconstructed -->
+
+### Added
+
+- Compare registered slide regions and saved AI results on Home using prepared overview and detail images. Switch between products and slide collections.
+
+## [4.7.0] - 2026-12-29
+
+<!-- reconstructed -->
+
+### Added
+
+- Browse AI Products with project charts, slide covers and review descriptions. Choose an AI or annotation destination when uploading slides.
+
+### Changed
+
+- Separate annotation-only collections from the AI catalog and redirect former Data Linkage links to Projects.
+
+## [4.6.1] - 2026-12-29
+
+<!-- reconstructed -->
+
+### Fixed
+
+- Match new stomach and breast CPS inference on NDPI slides to the Cell Annotation export workflow. Read source pixels before display correction and use the same resize and crop rounding.
+
+### Changed
+
+- Preserve saved results during background scans. Request new inference to use the updated input processing.
+
+## [4.6.0] - 2026-12-28
+
+<!-- reconstructed -->
+
+### Added
+
+- Run Stomach PD-L1 CPS V5 Test A, B and C in Quanti and compare their results in Multi View.
+
+## [4.5.1] - 2026-12-21
+
+<!-- reconstructed -->
+
+### Fixed
+
+- Resize the overlay canvas with its Multi View pane so detections stay aligned with the slide.
+
+## [4.5.0] - 2026-12-21
+
+<!-- reconstructed -->
+
+### Added
+
+- Compare Breast CPS variants on the same slide in Multi View and configure CPS class colors in Admin Settings.
+- Adjust confidence for all detections or individual classes. Keep preferences by account and model when switching slides.
+
+## [4.4.0] - 2026-12-16
+
+<!-- reconstructed -->
+
+### Added
+
+- Run Breast PD-L1 CPS V5 Test A, B and C through Quanti with a distinct model identity for each variant.
+
+## [4.3.2] - 2026-12-14
+
+<!-- reconstructed -->
+
+### Fixed
+
+- Recover moved slide sources after checking file identity, refresh the dashboard after moves and handle blank tile markers during tile generation.
+
+## [4.3.1] - 2026-12-07
+
+<!-- reconstructed -->
+
+### Fixed
+
+- Limit memory use during tile generation, Philips image reads and background AI work.
+
+## [4.3.0] - 2026-12-04
+
+<!-- reconstructed -->
+
+### Added
+
+- Move slides to the project root while keeping associated slide records, annotations and AI edits connected.
+
+### Changed
+
+- Update AI patch download paths and use consistent folder icons in the viewers.
+
+## [4.2.0] - 2026-12-02
+
+<!-- reconstructed -->
+
+### Added
+
+- Show configured AI models for the current project and expose the Virtual Stain resolution controls in the viewer.
+
+## [4.1.4] - 2026-12-01
+
+<!-- reconstructed -->
+
+### Fixed
+
+- Detect incompatible stomach PD-L1 checkpoints during host and native installation and identify the expected five-class architecture.
+
+## [4.1.3] - 2026-11-18
+
+<!-- reconstructed -->
+
+### Fixed
+
+- Keep saved AI results visible when patch selection or reader metadata changes. Avoid automatic re-inference solely because the processing version changed.
+
+### Changed
+
+- Record patch selection and reader versions and refine tissue filtering. Add offline PD-L1 comparison and Philips patch-read tools for developers.
+
+## [4.1.2] - 2026-10-29
+
+<!-- reconstructed -->
+
+### Changed
+
+- Exempt administrator accounts from the user-state checks applied to other roles during authentication.
+
+## [4.1.1] - 2026-10-26
+
+<!-- reconstructed -->
+
+### Changed
+
+- Require the administrator role for selected AI patch exports. Completed patch exports require the admin login.
+
+### Fixed
+
+- Check that the source slide has not changed while marker results are being generated.
+
+## [4.1.0] - 2026-10-15
+
+<!-- reconstructed -->
+
+### Added
+
+- Track AI assistance preparation in the annotation panel, prepare indexes for selected patches and export AI labels without changing the review status of saved annotations.
+
+## [4.0.0] - 2026-10-14
+
+<!-- reconstructed -->
+
+### Breaking Changes
+
+- Stomach CPS now requires a five-class checkpoint. The former seven-class PDL1_ST_CPS_detection.pt is incompatible even though the filename is unchanged.
+- The class IDs for tumor, immune and Other have changed. Review stored stomach PD-L1 cell labels with backend/scripts/migrate_pdl1_st_labels_flat5.py in its default dry-run mode before applying a migration. Existing inference files remain predictions from their original model.
+
+### Changed
+
+- Use a spatial index for patch assistance and preserve training metadata when display labels change.
+
+## [3.7.1] - 2026-10-13
+
+<!-- reconstructed -->
+
+### Fixed
+
+- Write user edits through a temporary file and replace the saved file atomically so readers retain a consistent snapshot.
+
+### Changed
+
+- Stream saved result JSON together with its metadata.
+
+## [3.7.0] - 2026-10-12
+
+<!-- reconstructed -->
+
+### Added
+
+- Open Formula in the AI and annotation viewers to see the counts and calculations behind Quanti scores.
+
+## [3.6.2] - 2026-10-12
+
+<!-- reconstructed -->
+
+### Fixed
+
+- Check the C++ runtime and asynchronous SQLAlchemy dependencies during setup. Improve startup recovery for existing PostgreSQL installations.
+
+## [3.6.1] - 2026-10-07
+
+<!-- reconstructed -->
+
+### Fixed
+
+- Normalize Quanti input to a 512-pixel patch at 0.5 µm per pixel and adjust duplicate handling at patch boundaries.
+
+### Changed
+
+- Guard OpenSlide handles during concurrent reads and move slow slide and tile checks off the request loop.
+
+## [3.6.0] - 2026-10-01
+
+<!-- reconstructed -->
+
+### Added
+
+- Open Important Information from the login or home page to review intended use, input requirements, datasets and available performance evidence.
+
+## [3.5.1] - 2026-09-28
+
+<!-- reconstructed -->
+
+### Fixed
+
+- Crop Philips patches at their actual slide coordinates, including overlapping and edge-aligned patches. Avoid repeating display color correction on cached tiles.
+
+### Changed
+
+- Allow cancelled assistance requests to stop without blocking new patch requests.
+
+## [3.5.0] - 2026-09-23
+
+<!-- reconstructed -->
+
+### Added
+
+- Guide Windows and Linux operators through setup with a graphical installer and NVIDIA driver checks.
+
+## [3.4.1] - 2026-09-22
+
+<!-- reconstructed -->
+
+### Fixed
+
+- Use PowerShell as a fallback when Windows certificate verification prevents the installer from downloading a dependency.
+
+## [3.4.0] - 2026-09-21
+
+<!-- reconstructed -->
+
+### Added
+
+- Install Studio on Windows and Linux with Docker or a native Conda environment. Configure GPU support, the Philips SDK and the initial administrator account.
+
+### Changed
+
+- Configure slide, tile, annotation and model directories independently. Relative storage paths resolve from the backend directory. Check existing relative paths before upgrading.
+
 ## [3.3.2] - 2026-09-14
 
 ### Fixed

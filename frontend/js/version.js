@@ -92,9 +92,9 @@
                 <summary class="release-summary">
                     <span class="release-chevron" aria-hidden="true"></span>
                     <span class="release-version">v${esc(release.version)}</span>
-                    <span class="release-date">${esc(release.date || 'Date not recorded')}</span>
+                    <span class="release-date">${esc(release.date || 'Date not recorded')}${release.reconstructed ? ' · From Git history' : ''}</span>
                     <span class="release-meta">
-                        <span class="release-count">${Number(release.change_count || 0).toLocaleString()} changes</span>
+                        <span class="release-count">${Number(release.change_count || 0).toLocaleString()} ${release.change_count === 1 ? 'change' : 'changes'}</span>
                         ${isCurrent ? '<span class="release-current">CURRENT</span>' : ''}
                     </span>
                 </summary>

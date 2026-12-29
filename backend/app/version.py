@@ -60,6 +60,10 @@ def parse_changelog(str_markdown: str) -> list[dict[str, Any]]:
         if dict_release is None:
             continue
 
+        if str_line == "<!-- reconstructed -->":
+            dict_release["reconstructed"] = True
+            continue
+
         obj_section_match = _SECTION_PATTERN.match(str_line)
         if obj_section_match:
             dict_section = {

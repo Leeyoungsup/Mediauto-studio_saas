@@ -1,6 +1,8 @@
 # MeDIAuto Studio SaaS
 
-Current version: **3.3.2**. See [CHANGELOG.md](CHANGELOG.md) and [docs/VERSIONING.md](docs/VERSIONING.md).
+Current version: **4.9.1**. See [CHANGELOG.md](CHANGELOG.md) and [docs/VERSIONING.md](docs/VERSIONING.md).
+
+> **3.x에서 업그레이드할 때** 위암 PD-L1의 기존 7클래스 모델은 4.0.0부터 지원하지 않습니다. 같은 파일명의 5클래스 가중치와 기존 세포 라벨의 변환 필요 여부를 [업그레이드 안내](docs/VERSIONING.md#version-policy)에서 확인하세요.
 
 디지털 병리 AI 모델을 프로젝트 단위로 검토하는 웹 플랫폼입니다. 개발팀이 준비한 모델을 검토자가 실제 슬라이드에서 사용하고, 결과와 사용성에 대한 의견을 남겨 다음 모델 개선에 활용합니다.
 
@@ -8,7 +10,7 @@ Current version: **3.3.2**. See [CHANGELOG.md](CHANGELOG.md) and [docs/VERSIONIN
 
 1. **프로젝트 준비** — Admin 또는 Doctor가 AI Products에서 검토할 모델과 슬라이드를 준비합니다. 프로젝트 설명에 검토할 모델 버전과 확인할 작업을 적습니다.
 2. **결과 확인** — 검토자는 AI Viewer에서 슬라이드를 열어 결과를 확인합니다. 비교할 때는 영역, 모델, Confidence를 기록합니다.
-3. **피드백** — 편집 권한이 있는 검토자는 Tissue Annotation의 슬라이드·영역 메모 또는 Cell Annotation의 패치 메모에 구체적인 관찰 내용을 남깁니다. [메모 작성 예시](docs/PAGE_FEATURE_GUIDE.md#12-ai-프로젝트-검토-의견-남기기)를 참고하세요.
+3. **피드백** — Home의 Share feedback으로 의견을 제출하면 관리자가 Admin → Feedback에서 확인합니다. 편집 권한이 있는 검토자는 Tissue Annotation의 슬라이드·영역 메모 또는 Cell Annotation의 패치 메모에 구체적인 관찰 내용을 남깁니다. [메모 작성 예시](docs/PAGE_FEATURE_GUIDE.md#12-ai-프로젝트-검토-의견-남기기)를 참고하세요.
 4. **재검토** — 개발팀은 이전에 지적된 위치에서 같은 조건으로 결과를 비교하고 개선 여부를 기록합니다.
 
 현재 프로젝트 목록 API는 로그인한 사용자에게 프로젝트 목록을 반환합니다. 외부 검토자에게 공개할 데이터의 범위는 배포 전에 확인하세요. 프로젝트 선택 화면 자체는 접근 권한을 제한하지 않습니다.
