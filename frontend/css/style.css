@@ -1,11 +1,11 @@
 /* ═══════════════════════════════════════════
-   MeDIAuto Studio SaaS — Purple Dashboard Theme
+   MeDIAuto Studio SaaS — Viewer workspaces
    ═══════════════════════════════════════════ */
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html, body {
     height: 100%; overflow: hidden;
-    font-family: 'Segoe UI', 'Malgun Gothic', sans-serif; font-size: 13px;
+    font-family: var(--studio-font); font-size: 13px;
     background: #f3f4fa;
     user-select: none; -webkit-user-select: none;
     cursor: default;
@@ -28,25 +28,25 @@ input[type="color"], input[type="file"], select {
 
 :root {
     --bg-white: #ffffff;
-    --bg-light: #f3f4fa;
+    --bg-light: var(--studio-canvas);
     --bg-panel: #f7f8fc;
     --bg-input: #ffffff;
-    --bg-hover: #ece9f7;
-    --bg-active: #e0dbf5;
-    --border: #e1e3ee;
+    --bg-hover: #ecf0f8;
+    --bg-active: #e3e9fa;
+    --border: var(--studio-border);
     --border-light: #edeef5;
-    --text: #3c3f55;
-    --text-bright: #1c1e33;
-    --text-dim: #6b6e85;
-    --accent: #6c5ce7;
-    --accent-hover: #5a4bd1;
-    --accent-light: #ede9fe;
+    --text: #31435b;
+    --text-bright: var(--studio-ink);
+    --text-dim: var(--studio-muted);
+    --accent: var(--studio-accent);
+    --accent-hover: var(--studio-accent-hover);
+    --accent-light: var(--studio-soft);
     --accent-soft: #f4f1fe;
-    --sidebar-dark: #2d2d5f;
-    --sidebar-dark-2: #262654;
-    --sidebar-hover: #3a3a72;
-    --sidebar-text: #e8e8f5;
-    --sidebar-text-dim: #a5a8c7;
+    --sidebar-dark: #182b45;
+    --sidebar-dark-2: #11223a;
+    --sidebar-hover: #253e60;
+    --sidebar-text: #e5edfa;
+    --sidebar-text-dim: #b0c0d8;
     --card-shadow: 0 2px 8px rgba(45, 45, 95, 0.06);
     --card-shadow-lg: 0 4px 16px rgba(45, 45, 95, 0.10);
     --danger: #e53935;
@@ -61,13 +61,13 @@ input[type="color"], input[type="file"], select {
 #menubar {
     display: flex; align-items: center; justify-content: space-between;
     height: 56px; padding: 0;
-    background: #efecfb;
+    background: var(--studio-header);
     position: relative; z-index: 20;
     overflow: visible;
 }
 #menubar::after {
     content: ''; position: absolute; left: var(--left-panel-w); right: 0; bottom: 0;
-    height: 1px; background: var(--border-light);
+    height: 1px; background: #ffffff12;
 }
 .menu-left {
     display: flex; align-items: center; justify-content: center; flex-shrink: 0;
@@ -143,9 +143,9 @@ html.project-gate-boot #shared-header-root {
 .header-logo-link { display: flex; align-items: center; }
 .header-logo { height: 60px; filter: brightness(0) invert(1); }
 .slide-name {
-    font-size: 13px; color: var(--text-dim); font-weight: 500;
+    font-size: 13px; color: white; font-weight: 550;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    padding: 6px 14px; background: var(--bg-light); border-radius: 999px;
+    padding: 6px 14px; background: #ffffff12; border-radius: 8px;
     max-width: 420px;
     user-select: none; -webkit-user-select: none;
     cursor: default;
@@ -191,12 +191,12 @@ html.project-gate-boot #shared-header-root {
 .ai-assistance-toolbar-status.is-disabled { color: #68798a; background: #f1f3f5; border-color: #d9dfe5; }
 .user-name-text {
     display: inline-flex; align-items: center; gap: 8px;
-    font-size: 13px; color: var(--text-bright); font-weight: 600;
+    font-size: 13px; color: white; font-weight: 600;
     white-space: nowrap;
     padding: 4px 10px 4px 4px; border-radius: 999px;
     cursor: pointer; transition: background 0.15s;
 }
-.user-name-text:hover { background: var(--bg-light); }
+.user-name-text:hover { background: #ffffff14; }
 .user-name-text::before {
     content: ''; width: 28px; height: 28px; border-radius: 50%;
     background: linear-gradient(135deg, var(--accent), var(--sidebar-dark));
@@ -204,33 +204,25 @@ html.project-gate-boot #shared-header-root {
     flex-shrink: 0;
 }
 .user-name-text::after {
-    content: '▼'; font-size: 8px; color: var(--text-dim); margin-left: 2px;
+    content: '▼'; font-size: 8px; color: #d6ddeb; margin-left: 2px;
 }
-.btn-logout {
-    font-size: 11px; color: var(--text-dim); background: var(--bg-light);
-    border: 1px solid var(--border); border-radius: 999px;
-    padding: 4px 14px; cursor: pointer; white-space: nowrap;
-    font-weight: 600;
-    transition: all 0.15s;
+#menubar .toolbar-separator { background: #ffffff38; }
+.btn-logout, .btn-admin {
+    font-size: 12px; font-weight: 550; color: white;
+    border: 1px solid #ffffff54; border-radius: 6px;
+    padding: 6px 13px; cursor: pointer; white-space: nowrap;
+    text-decoration: none; background: transparent;
+    transition: background .15s;
 }
-.btn-logout:hover { background: var(--danger); color: #fff; border-color: var(--danger); }
-
-.btn-admin {
-    font-size: 11px; color: #fff; background: var(--accent);
-    border: 1px solid var(--accent); border-radius: 999px;
-    padding: 4px 14px; cursor: pointer; white-space: nowrap;
-    font-weight: 600; text-decoration: none;
-    margin-right: 4px;
-    transition: all 0.15s;
-}
-.btn-admin:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+.btn-admin { background: #ffffff12; border-color: transparent; }
+.btn-admin:hover, .btn-logout:hover { background: #ffffff24; }
 .btn-admin[hidden] { display: none; }
 
 /* ═══ text ═══ */
 #toolbar {
     display: flex; align-items: center; gap: 2px;
     height: 42px; padding: 0 14px 0 calc(var(--left-panel-w) + 14px);
-    background: #efecfb;
+    background: #fff; box-shadow: inset 0 -1px var(--border);
     position: relative; z-index: 15;
 }
 #toolbar::before {
@@ -433,10 +425,11 @@ html.project-gate-boot #toolbar {
     background: var(--bg-light);
     position: relative;
 }
+body.project-gate-open, html.project-gate-boot body { display: flex; flex-direction: column; }
 body.project-gate-open #app-body,
 html.project-gate-boot #app-body {
-    height: calc(100vh - var(--workspace-header-height, 80px));
-    background: #f7f8fc;
+    flex: 1;
+    background: var(--studio-page);
 }
 
 /* ═══ text text text (text text text) ═══ */
@@ -448,12 +441,12 @@ html.project-gate-boot #app-body {
     align-items: flex-start;
     justify-content: center;
     padding: 28px 32px 60px;
-    background: #f7f8fc;
+    background: var(--studio-page);
     overflow: auto;
 }
 .project-gate[hidden] { display: none !important; }
 .project-gate-inner {
-    width: min(1500px, 100%);
+    width: min(calc(var(--studio-width) - 64px), 100%);
     display: flex;
     flex-direction: column;
     gap: 14px;
@@ -467,14 +460,15 @@ html.project-gate-boot #app-body {
 }
 .project-gate-header h1 {
     color: var(--text-bright);
-    font-size: 21px;
+    font-size: clamp(26px, 2.4vw, 36px);
     line-height: 1.15;
-    font-weight: 800;
+    letter-spacing: -.04em;
+    font-weight: 690;
 }
 .project-gate-header p {
-    margin-top: 4px;
+    margin-top: 6px;
     color: var(--text-dim);
-    font-size: 12px;
+    font-size: 15px;
 }
 .project-gate-stats {
     display: grid;
@@ -2580,7 +2574,7 @@ body.annotation-page .project-gate-row {
 .score-card {
     margin: 10px 14px 14px;
     padding: 14px 16px 12px;
-    background: linear-gradient(135deg, var(--sidebar-dark), var(--accent));
+    background: var(--studio-header);
     border-radius: 12px;
     color: #fff;
     box-shadow: 0 4px 14px rgba(108, 92, 231, 0.3);
@@ -2627,7 +2621,7 @@ body.annotation-page .project-gate-row {
     padding: 16px;
     background:
         radial-gradient(circle at 92% 8%, rgba(255, 255, 255, 0.18), transparent 30%),
-        linear-gradient(145deg, #24346f 0%, #5147bf 58%, #705ce7 100%);
+        var(--studio-header);
     border: 1px solid rgba(255, 255, 255, 0.16);
     box-shadow: 0 7px 18px rgba(45, 40, 125, 0.32);
 }
@@ -4799,7 +4793,7 @@ dialog::backdrop { background: rgba(45, 45, 95, 0.35); backdrop-filter: blur(2px
 .dialog-header {
     display: flex; justify-content: space-between; align-items: center;
     padding: 14px 20px;
-    background: linear-gradient(135deg, var(--sidebar-dark), var(--accent));
+    background: var(--studio-header);
     font-weight: 600; font-size: 14px; color: #fff;
     border-bottom: none;
     border-radius: 16px 16px 0 0;
@@ -5109,7 +5103,7 @@ dialog::backdrop { background: rgba(45, 45, 95, 0.35); backdrop-filter: blur(2px
     gap: 24px;
     padding: 24px 28px;
     border-radius: 10px;
-    background: linear-gradient(135deg, #25346f, #6c5ce7);
+    background: var(--studio-header);
     color: #fff;
 }
 .stil-viz-header div {
@@ -5232,6 +5226,15 @@ dialog::backdrop { background: rgba(45, 45, 95, 0.35); backdrop-filter: blur(2px
    - text text + text backdrop text text text
    - text full width text text
    ═══════════════════════════════════════════ */
+@media (min-width: 901px) and (max-width: 1150px) {
+    .menu-center { padding: 0 6px; }
+    .menu-right { gap: 6px; padding: 0 10px 0 0; }
+    .menu-right .status-text { max-width: 22vw; }
+    .user-name-text::before { display: none; }
+    .user-name-text { max-width: 135px; overflow: hidden; }
+    .btn-admin, .btn-logout { padding-inline: 8px; }
+}
+
 .mobile-toggle { display: none; }
 #mobile-backdrop { display: none; }
 
@@ -5241,13 +5244,14 @@ dialog::backdrop { background: rgba(45, 45, 95, 0.35); backdrop-filter: blur(2px
     }
     #menubar::after { display: none; }
     .menu-left {
-        width: auto; padding: 0 10px;
+        width: auto; height: 100%; padding: 0 10px;
         background: transparent;
     }
     .header-logo { height: 26px; }
     .menu-center { padding: 0 4px; min-width: 0; }
     .slide-name { font-size: 12px; }
-    .menu-right { padding-right: 6px; gap: 4px; }
+    .menu-right { padding: 0 6px 0 0; gap: 4px; }
+    #menubar .toolbar-separator { display: none; }
     .user-name-text, .status-text, .ai-assistance-toolbar-status { display: none; }
     .btn-admin { padding: 4px 10px; font-size: 11px; }
     .btn-logout { padding: 4px 10px; font-size: 11px; }
@@ -5402,19 +5406,22 @@ dialog::backdrop { background: rgba(45, 45, 95, 0.35); backdrop-filter: blur(2px
         align-items: center; justify-content: center;
         width: 38px; height: 38px;
         border: none; background: transparent;
-        color: var(--text); font-size: 20px; cursor: pointer;
+        color: white; font-size: 20px; cursor: pointer;
         border-radius: 8px;
         flex-shrink: 0;
     }
     .mobile-toggle:hover,
-    .mobile-toggle:active { background: var(--accent-soft); color: var(--accent); }
+    .mobile-toggle:active { background: #ffffff24; }
     .mobile-toggle svg { width: 22px; height: 22px; }
 }
 
 @media (max-width: 480px) {
     #left-panel { width: 90%; }
     #right-panel { width: 94%; }
-    .menu-center .slide-name { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .menu-left { padding: 0 3px; }
+    .header-logo { height: 22px; }
+    .btn-admin, .btn-logout { padding: 5px 6px; }
+    .menu-center .slide-name { padding: 5px; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
 /* Physical annotation area controls and readouts. */

@@ -1,0 +1,28 @@
+@font-face {
+    font-family: Inter;
+    src: url('../assets/fonts/inter-latin-wght-normal.woff2') format('woff2');
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+}
+
+:root {
+    --studio-font: Inter, "Segoe UI", "Malgun Gothic", sans-serif;
+    --studio-width: clamp(1400px, 78vw, 1680px);
+    --studio-ink: #14253d;
+    --studio-muted: #53637a;
+    --studio-border: #dce3ef;
+    --studio-accent: #5145ba;
+    --studio-accent-hover: #4033a0;
+    --studio-soft: #efedff;
+    --studio-canvas: #f5f8fc;
+    --studio-page: linear-gradient(#fff 0, #f7f9fd 72%, var(--studio-canvas));
+    --studio-header: linear-gradient(110deg, #11223a, #1b2b48 60%, #323866);
+    --studio-shadow: 0 14px 38px #2439590c, 0 2px 6px #24395908;
+    --studio-radius: 10px;
+    font-family: var(--studio-font);
+    -webkit-font-smoothing: antialiased;
+}
+
+button, input, textarea, select { font-family: inherit; }
+:focus-visible { outline-color: var(--studio-accent); }

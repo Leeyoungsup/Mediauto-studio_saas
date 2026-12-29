@@ -1,11 +1,11 @@
 :root {
-    --profile-bg: #f5f6fa;
+    --profile-bg: var(--studio-canvas);
     --profile-surface: #ffffff;
-    --profile-border: #e1e4eb;
-    --profile-text: #2d3142;
-    --profile-text-dim: #6c7083;
-    --profile-accent: #6c5ce7;
-    --profile-accent-soft: #ede9fe;
+    --profile-border: var(--studio-border);
+    --profile-text: var(--studio-ink);
+    --profile-text-dim: var(--studio-muted);
+    --profile-accent: var(--studio-accent);
+    --profile-accent-soft: var(--studio-soft);
     --profile-danger: #e74c3c;
     --profile-success: #27ae60;
 }
@@ -17,8 +17,10 @@ html, body {
     min-height: 100vh;
     background: var(--profile-bg);
     color: var(--profile-text);
-    font-family: 'Segoe UI', 'Malgun Gothic', sans-serif;
+    font-family: var(--studio-font);
 }
+
+body { background: var(--studio-page); }
 
 .profile-main {
     max-width: 1120px;
@@ -31,7 +33,7 @@ html, body {
     border: 1px solid var(--profile-border);
     border-radius: 12px;
     padding: 24px;
-    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    box-shadow: var(--studio-shadow);
 }
 
 .profile-heading {
@@ -40,7 +42,7 @@ html, body {
 
 .profile-heading h1 {
     margin: 0;
-    font-size: 22px;
+    font-size: 26px; letter-spacing: -.7px;
 }
 
 .profile-heading p {

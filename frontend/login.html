@@ -5,27 +5,33 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>MeDIAuto AI — Login</title>
     <link rel="icon" href="assets/app_icon.ico">
+    <link rel="stylesheet" href="css/studio-theme.css?v=20261229-studio">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         html, body {
-            height: 100%; font-family: 'Segoe UI', 'Malgun Gothic', sans-serif;
-            background: #f5f6fa; color: #3c3f55;
+            height: 100%; font-family: var(--studio-font);
+            background: var(--studio-page); color: var(--studio-ink);
         }
         .login-wrapper {
             display: flex; align-items: center; justify-content: center;
             min-height: 100vh; padding: 20px;
         }
         .login-card {
-            background: #fff; border-radius: 12px;
-            box-shadow: 0 4px 24px rgba(0,0,0,0.1);
-            padding: 40px; width: 100%; max-width: 420px;
+            background: #fff; border: 1px solid var(--studio-border); border-radius: 16px; overflow: hidden;
+            box-shadow: var(--studio-shadow);
+            width: 100%; max-width: 420px; --inset: clamp(20px, 6vw, 38px); padding: 0 var(--inset) 32px;
         }
         .login-logo {
-            display: block; margin: 0 auto 24px; height: 48px;
+            display: block; margin: 0 auto; height: 54px; max-width: 100%; object-fit: contain;
+            filter: brightness(0) invert(1);
+        }
+        .login-brand {
+            margin: 0 calc(-1 * var(--inset)) 28px; padding: 14px 0;
+            background: var(--studio-header);
         }
         .login-title {
-            text-align: center; font-size: 20px; font-weight: 700;
-            color: #202124; margin-bottom: 8px;
+            text-align: center; font-size: 24px; font-weight: 670; letter-spacing: -.6px;
+            color: var(--studio-ink); margin-bottom: 8px;
         }
         .login-subtitle {
             text-align: center; font-size: 13px; color: #5f6368;
@@ -40,13 +46,13 @@
         }
         .form-group input {
             width: 100%; padding: 10px 14px;
-            border: 1px solid #dadce0; border-radius: 8px;
-            font-size: 14px; color: #202124; background: #fff;
+            border: 1px solid var(--studio-border); border-radius: 8px;
+            font-size: 14px; color: var(--studio-ink); background: #fff;
             transition: border-color 0.15s;
             outline: none;
         }
         .form-group input:focus {
-            border-color: #6c5ce7;
+            border-color: var(--studio-accent);
             box-shadow: 0 0 0 2px rgba(108,92,231,0.18);
         }
         .form-group input::placeholder { color: #9aa0a6; }
@@ -57,19 +63,19 @@
         .form-error.visible { display: block; }
         .btn-primary {
             width: 100%; padding: 12px; margin-top: 8px;
-            background: #6c5ce7; color: #fff; border: none;
+            background: var(--studio-accent); color: #fff; border: none;
             border-radius: 8px; font-size: 14px; font-weight: 600;
             cursor: pointer; transition: background 0.15s;
         }
-        .btn-primary:hover { background: #5a4bd1; }
+        .btn-primary:hover { background: var(--studio-accent-hover); }
         .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
         .btn-secondary {
             width: 100%; padding: 10px; margin-top: 12px;
-            background: transparent; color: #6c5ce7; border: 1px solid #dadce0;
+            background: transparent; color: var(--studio-accent); border: 1px solid var(--studio-border);
             border-radius: 8px; font-size: 13px; font-weight: 500;
             cursor: pointer; transition: all 0.15s;
         }
-        .btn-secondary:hover { background: #ede9fe; border-color: #6c5ce7; }
+        .btn-secondary:hover { background: var(--studio-soft); border-color: var(--studio-accent); }
         .alert-box {
             padding: 10px 14px; border-radius: 8px;
             font-size: 12px; margin-bottom: 16px;
@@ -83,11 +89,13 @@
             background: #e6f4ea; color: #137333; border: 1px solid #c3e6cb;
             display: block;
         }
+        .guide-link { margin-top: 14px; text-align: center; font-size: 13px; }
+        .guide-link a { color: var(--studio-muted); text-underline-offset: 3px; }
         .mode-toggle {
             text-align: center; margin-top: 20px; font-size: 12px; color: #5f6368;
         }
         .mode-toggle a {
-            color: #6c5ce7; cursor: pointer; text-decoration: none; font-weight: 500;
+            color: var(--studio-accent); cursor: pointer; text-decoration: none; font-weight: 500;
         }
         .mode-toggle a:hover { text-decoration: underline; }
         .register-fields { display: none; }
@@ -101,7 +109,7 @@
 <body>
     <div class="login-wrapper">
         <div class="login-card">
-            <img src="assets/logo.png" alt="MeDIAuto Studio" class="login-logo">
+            <div class="login-brand"><img src="assets/logo.png" alt="MeDIAuto Studio" class="login-logo"></div>
             <h1 class="login-title" id="page-title">Sign In</h1>
             <p class="login-subtitle" id="page-subtitle">Sign in to the pathology AI analysis platform</p>
 
@@ -147,7 +155,7 @@
             <div class="mode-toggle" id="mode-toggle">
                 Need an account? <a id="toggle-link" href="#">Sign up</a>
             </div>
-            <p style="text-align:center;font-size:14px"><a href="/ai-guide.html">Important Information</a></p>
+            <p class="guide-link"><a href="/ai-guide.html">Important Information</a></p>
         </div>
     </div>
 

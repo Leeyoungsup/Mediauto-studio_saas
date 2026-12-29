@@ -6,24 +6,24 @@
     gap: 14px;
     margin-bottom: 22px;
 }
-.product-heading h1 { font-size: 28px; letter-spacing: -.8px; margin: 0; }
-.product-heading p { margin: 6px 0 0; font-size: 14px; color: #59627a; line-height: 1.5; }
+.product-heading h1 { font-size: clamp(28px, 2.4vw, 36px); font-weight: 690; letter-spacing: -.04em; margin: 0; }
+.product-heading p { margin: 6px 0 0; font-size: 16px; color: var(--home-muted); line-height: 1.5; }
 .product-tools small { color: #646b80; font-size: 12px; }
 #product-filters { display: flex; flex-wrap: wrap; gap: 7px; }
 #product-filters button {
-    background: white;
-    border-radius: 24px;
-    border: 1px solid var(--home-border);
+    background: transparent;
+    border-radius: 9px;
+    border: 1px solid transparent;
     padding: 8px 16px;
-    color: #424a60;
-    font-size: 13px;
+    color: #42536d;
+    font-size: 15px;
     font-weight: 600;
     cursor: pointer;
 }
 #product-filters button:hover { border-color: var(--home-accent); }
 #product-filters [aria-pressed=true] {
-    background: #584acb;
-    border-color: #584acb;
+    background: var(--home-text);
+    border-color: var(--home-text);
     color: white;
 }
 #product-grid {
@@ -38,7 +38,7 @@
     border-radius: 16px;
     overflow: hidden;
     border: 1px solid var(--home-border);
-    box-shadow: 0 3px 10px #1f245508;
+    box-shadow: var(--studio-shadow);
 }
 .product-cover {
     display: flex;
@@ -46,7 +46,7 @@
     position: relative;
     overflow: hidden;
     aspect-ratio: 2.75;
-    background: linear-gradient(120deg,#38377a,#8679db);
+    background: var(--studio-header);
 }
 .product-field {
     position: relative;
@@ -86,12 +86,12 @@
 }
 .product-copy { padding: 18px 20px; flex: 1; overflow-wrap: anywhere; }
 .product-copy h2 { margin: 0; font-size: 21px; letter-spacing: -.35px; }
-.product-copy p { margin: 7px 0 0; color: #50596f; font-size: 14px; line-height: 1.5; }
-.product-copy .product-review { margin-top: 13px; font-size: 13px; color: #60697c; }
-.product-review strong { color: #5245ac; margin-right: 4px; }
+.product-copy p { margin: 7px 0 0; color: #31435b; font-size: 15px; line-height: 1.55; }
+.product-copy .product-review { margin-top: 15px; padding-left: 12px; border-left: 2px solid #9a93dc; font-size: 14px; color: #41536c; }
+.product-review strong { display: block; color: var(--home-text); font-weight: 650; margin-bottom: 3px; }
 .product-links { display: flex; gap: 10px; margin: 0 20px 20px; flex-wrap: wrap; }
 .product-links a {
-    color: #5144bc;
+    color: var(--home-accent);
     background: #f2f1fe;
     display: flex;
     align-items: center;

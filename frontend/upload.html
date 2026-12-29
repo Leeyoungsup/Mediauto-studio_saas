@@ -5,35 +5,36 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>MeDIAuto AI — Upload</title>
     <link rel="icon" href="assets/app_icon.ico">
+    <link rel="stylesheet" href="css/studio-theme.css?v=20261229-studio">
     <style>
         :root {
-            --accent: #6c5ce7;
-            --accent-hover: #5a4bd1;
-            --accent-soft: #ede9fe;
-            --bg: #f5f6fa;
+            --accent: var(--studio-accent);
+            --accent-hover: var(--studio-accent-hover);
+            --accent-soft: var(--studio-soft);
+            --bg: var(--studio-canvas);
             --surface: #ffffff;
-            --border: #e1e4eb;
-            --text: #2d3142;
-            --text-dim: #6c7083;
+            --border: var(--studio-border);
+            --text: var(--studio-ink);
+            --text-dim: var(--studio-muted);
             --success: #27ae60;
             --danger: #e74c3c;
         }
         * { box-sizing: border-box; margin: 0; padding: 0; }
         html, body {
-            font-family: 'Segoe UI', 'Malgun Gothic', sans-serif;
+            font-family: var(--studio-font);
             background: var(--bg); color: var(--text);
             height: 100%;
         }
-        body { display: flex; flex-direction: column; }
+        body { display: flex; flex-direction: column; background: var(--studio-page); }
 
         /* Header */
         .upload-header {
-            background: linear-gradient(135deg, #2d3142, var(--accent));
+            background: var(--studio-header);
             color: #fff; padding: 12px 20px;
             display: flex; align-items: center; gap: 12px;
             flex-shrink: 0;
         }
-        .upload-header img { height: 28px; filter: brightness(0) invert(1); }
+        .upload-header img { height: 36px; filter: brightness(0) invert(1); }
         .upload-header-title { font-size: 14px; font-weight: 700; }
 
         /* Drop zone */

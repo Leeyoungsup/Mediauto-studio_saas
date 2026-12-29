@@ -1,13 +1,15 @@
 :root {
-    --home-bg: #f5f6fa;
+    --home-bg: var(--studio-canvas);
+    --home-radius: var(--studio-radius);
+    --home-muted: var(--studio-muted);
     --home-surface: #ffffff;
-    --home-border: #e1e4eb;
-    --home-text: #2d3142;
-    --home-text-dim: #6c7083;
-    --home-accent: #6c5ce7;
-    --home-accent-hover: #5a4bd1;
-    --home-accent-soft: #ede9fe;
-    --home-sidebar-dark: #2d3142;
+    --home-border: var(--studio-border);
+    --home-text: var(--studio-ink);
+    --home-text-dim: var(--studio-muted);
+    --home-accent: var(--studio-accent);
+    --home-accent-hover: var(--studio-accent-hover);
+    --home-accent-soft: var(--studio-soft);
+    --home-sidebar-dark: var(--studio-ink);
     --home-success: #27ae60;
     --home-warning: #f39c12;
     --home-danger: #e74c3c;
@@ -18,15 +20,17 @@
 
 html, body {
     margin: 0; padding: 0;
-    font-family: 'Segoe UI', 'Malgun Gothic', sans-serif;
+    font-family: var(--studio-font);
     background: var(--home-bg);
     color: var(--home-text);
     min-height: 100vh;
 }
 
+body { background: var(--studio-page); }
+
 /* ═══ Main ═══ */
 .home-main {
-    max-width: 1400px;
+    max-width: var(--studio-width);
     margin: 0 auto;
     padding: 28px 32px 60px;
     display: flex;
@@ -59,8 +63,8 @@ html, body {
 .section-actions { display: flex; gap: 8px; align-items: center; }
 .home-action-btn {
     border: 1px solid var(--home-accent); background: var(--home-accent); color: #fff;
-    height: 32px; padding: 0 14px; border-radius: 6px;
-    font-size: 12px; font-weight: 700; cursor: pointer;
+    min-height: 36px; padding: 7px 14px; border-radius: 8px;
+    font-size: 13px; font-weight: 600; cursor: pointer;
 }
 .home-action-btn.secondary { background: #fff; color: var(--home-text); border-color: var(--home-border); }
 .home-action-btn.danger { background: var(--home-danger); border-color: var(--home-danger); }
