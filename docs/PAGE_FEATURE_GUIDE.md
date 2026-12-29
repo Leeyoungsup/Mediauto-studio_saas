@@ -17,7 +17,7 @@
 ## 전체 작업 흐름
 
 1. 계정을 만들고 관리자의 승인을 받습니다.
-2. AI Projects에서 검토할 프로젝트를 선택합니다. 새 프로젝트는 Admin 또는 Doctor가 만듭니다.
+2. AI Products에서 검토할 프로젝트를 선택합니다. 새 프로젝트는 Admin 또는 Doctor가 만듭니다.
 3. 프로젝트에 슬라이드를 업로드합니다.
 4. AI, Tissue Annotation, Cell Annotation 중 필요한 작업공간을 엽니다.
 5. 슬라이드를 선택하고 분석 또는 주석 작업을 수행합니다.
@@ -97,7 +97,7 @@
 | 메뉴 | 설명 |
 | --- | --- |
 | Home | 최근 슬라이드와 프로젝트 현황을 확인합니다. |
-| AI Projects | 프로젝트를 열거나 설정합니다. |
+| AI Products | 프로젝트를 열거나 설정합니다. |
 | AI Viewer | 슬라이드와 AI 결과를 검토합니다. |
 | Annotation → Tissue Annotation | 조직 영역 단위 주석 작업공간을 엽니다. |
 | Annotation → Cell Annotation | 패치 기반 세포 주석 작업공간을 엽니다. |
@@ -142,9 +142,11 @@
 
 ---
 
-## 4. AI Projects 페이지
+## 4. AI Products 페이지
 
-`/project`에서 프로젝트 이름, 병원, 담당자, 상태, 슬라이드 수, 기본 AI 모델을 확인합니다. `Open`을 누르면 AI Viewer, Tissue Annotation, Cell Annotation 중 작업공간을 선택할 수 있습니다. Admin과 Doctor는 `Info`에서 설명과 설정을 수정할 수 있습니다.
+`/project`에서 제품군별로 AI를 탐색합니다. 카드에 표시된 그림은 AI로 생성한 예시입니다. 제품 설명과 검토 항목을 읽고 슬라이드 모음을 선택하면 AI Viewer가 열립니다. 유방과 위 PD-L1은 장기별로 두 모음을 한 카드에 표시합니다. Dicom, Philips, Unstain(skin)은 Annotation에서만 표시합니다.
+
+`Project list`에서 프로젝트 이름, 병원, 담당자, 상태, 슬라이드 수, 기본 AI 모델을 확인합니다. `Open`을 누르면 AI Viewer, Tissue Annotation, Cell Annotation 중 작업공간을 선택할 수 있습니다. Admin과 Doctor는 `Info`에서 설명과 설정을 수정할 수 있습니다.
 
 ![프로젝트 목록과 프로젝트 현황이 표시된 Project 페이지](../figure/manual-redacted/03-project/01-project-list.png)
 

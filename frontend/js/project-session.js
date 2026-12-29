@@ -1,3 +1,4 @@
+import { isAiProject } from './product-data.js?v=20261229-catalog';
 // Shared session and API calls for the dashboard and project list.
 const accessToken = localStorage.getItem('access_token');
 
@@ -30,5 +31,5 @@ export async function fetchProjects() {
     if (!response) return [];
     if (!response.ok) throw new Error('Failed to load projects');
     const data = await response.json();
-    return data.projects || [];
+    return (data.projects || []).filter(isAiProject);
 }

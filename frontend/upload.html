@@ -261,7 +261,8 @@
         </div>
     </div>
 
-    <script>
+    <script type="module">
+    import { isAiProject } from './js/product-data.js?v=20261229-catalog';
     (function() {
         'use strict';
 
@@ -421,6 +422,9 @@
                     authFetch('/slides/folder-tree'),
                 ]);
                 if (projectRes.ok) projectList = (await projectRes.json()).projects || [];
+                if (new URLSearchParams(location.search).get('workspace') !== 'annotation') {
+                    projectList = projectList.filter(isAiProject);
+                }
                 if (folderRes.ok) allFolders = (await folderRes.json()).folders || [];
                 renderProjectOptions();
                 return;

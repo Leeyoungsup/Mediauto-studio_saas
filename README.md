@@ -6,7 +6,7 @@ Current version: **3.3.2**. See [CHANGELOG.md](CHANGELOG.md) and [docs/VERSIONIN
 
 ## AI 프로젝트 검토 흐름
 
-1. **프로젝트 준비** — Admin 또는 Doctor가 AI Projects에서 검토할 모델과 슬라이드를 준비합니다. 프로젝트 설명에 검토할 모델 버전과 확인할 작업을 적습니다.
+1. **프로젝트 준비** — Admin 또는 Doctor가 AI Products에서 검토할 모델과 슬라이드를 준비합니다. 프로젝트 설명에 검토할 모델 버전과 확인할 작업을 적습니다.
 2. **결과 확인** — 검토자는 AI Viewer에서 슬라이드를 열어 결과를 확인합니다. 비교할 때는 영역, 모델, Confidence를 기록합니다.
 3. **피드백** — 편집 권한이 있는 검토자는 Tissue Annotation의 슬라이드·영역 메모 또는 Cell Annotation의 패치 메모에 구체적인 관찰 내용을 남깁니다. [메모 작성 예시](docs/PAGE_FEATURE_GUIDE.md#12-ai-프로젝트-검토-의견-남기기)를 참고하세요.
 4. **재검토** — 개발팀은 이전에 지적된 위치에서 같은 조건으로 결과를 비교하고 개선 여부를 기록합니다.
@@ -110,7 +110,7 @@ PyQt5 기반 데스크톱 앱(MeDICus Studio)의 코어 로직을 FastAPI 백엔
 │       ├── api.js                 # REST 클라이언트 + JWT 자동 관리 + 미디어 티켓
 │       ├── home.js                # 최근 슬라이드 및 대시보드
 │       ├── project-charts.js      # 프로젝트·병원별 슬라이드 차트
-│       ├── project-session.js     # Home과 AI Projects의 세션 및 API 요청
+│       ├── project-session.js     # Home과 AI Products의 세션 및 API 요청
 │       ├── projects.js            # 프로젝트 목록, 편집, 작업공간 선택
 │       ├── project-ai.js          # 프로젝트 모델 설정, 저장 필드 및 요약
 │       ├── project-gate.js        # AI와 Annotation의 공통 프로젝트 선택기

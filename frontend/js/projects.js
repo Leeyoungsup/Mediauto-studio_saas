@@ -1,7 +1,10 @@
 import { esc as _esc } from './common-utils.js?v=20261204-folder-icon';
-import { startProjectPage, authFetch, fetchProjects } from './project-session.js?v=20261229-projects';
+import { startProjectPage, authFetch, fetchProjects } from './project-session.js?v=20261229-catalog';
 import { projectAiFields, fillProjectAi, summarizeProjectAi } from './project-ai.js?v=20261229-projects';
 
+import { createCatalog } from './product-catalog.js?v=20261229-catalog';
+
+const updateCatalog = createCatalog();
 const currentUser = startProjectPage('project');
 const $projectTableBody = document.getElementById('project-table-body');
 const $projectPager = document.getElementById('project-pager');
@@ -284,8 +287,10 @@ function renderProjects(projects) {
 async function loadProjects() {
     try {
         _projects = await fetchProjects();
+        updateCatalog(_projects);
         renderProjects(_projects);
     } catch {
+        document.getElementById('product-grid').textContent = 'Failed to load products';
         $projectTableBody.innerHTML = '<tr><td colspan="7" class="project-empty">Failed to load projects</td></tr>';
     }
 }

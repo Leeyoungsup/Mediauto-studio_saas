@@ -1,5 +1,6 @@
+import { isAnnotationPath } from './product-data.js?v=20261229-catalog';
 import { esc as _esc } from './common-utils.js?v=20261204-folder-icon';
-import { startProjectPage, authFetch, fetchProjects } from './project-session.js?v=20261229-projects';
+import { startProjectPage, authFetch, fetchProjects } from './project-session.js?v=20261229-catalog';
 import { renderProjectDashboardCharts } from './project-charts.js?v=20261229-projects';
 
 const $recentGrid = document.getElementById('recent-grid');
@@ -109,13 +110,13 @@ async function loadDashboard() {
         if (!res) return;
         const data = await res.json();
 
-        // Recent slides
+        const recent = (data.recent_slides || []).filter(slide => !isAnnotationPath(slide.rel_path));
         $recentGrid.innerHTML = '';
-        if (!data.recent_slides || data.recent_slides.length === 0) {
+        if (recent.length === 0) {
             $recentGrid.innerHTML = '<div class="recent-empty">No recently opened slides</div>';
         } else {
             const mt = await getMediaTicket();
-            for (const slide of data.recent_slides) {
+            for (const slide of recent) {
                 $recentGrid.appendChild(renderRecentCard(slide, mt));
             }
         }

@@ -1,5 +1,6 @@
+import { isAiProject, isAnnotationPath } from './product-data.js?v=20261229-catalog';
 import { bindSlideSelection } from './slide-selection.js?v=20261229-projects';
-import { createProjectGate } from './project-gate.js?v=20261229-projects';
+import { createProjectGate } from './project-gate.js?v=20261229-catalog';
 import { applyPdScoreColors, cpsCounts } from './pd-score.js?v=20261217-confidence-preferences';
 import { setQuantiFormula, setQuantiCountFormula } from './quanti-formula.js?v=20261014-flat5-labels';
 import { MultiViewFocus } from './multi-view-focus.js?v=20260914-focus-dblclick-02';
@@ -4533,7 +4534,7 @@ async function loadProjectList() {
     const controller = _beginLatestRead('project-list');
     try {
         const data = await api.listProjects({ signal: controller.signal });
-        const list_projects = data.projects || [];
+        const list_projects = (data.projects || []).filter(isAiProject);
         _projectListCache = list_projects;
         _renderProjectDefaultAi();
         const currentProject = _getCurrentProjectName();
@@ -4730,6 +4731,7 @@ function renderSlideList(data = _lastBrowseData) {
         }
 
         for (const f of data.folders || []) {
+            if (!str_list_path && isAnnotationPath(f.name)) continue;
             const folderPath = str_list_path ? `${str_list_path}/${f.name}` : f.name;
             const item = document.createElement('div');
             item.className = 'slide-list-item folder-item';
@@ -5962,6 +5964,10 @@ $btnVsSplit?.addEventListener('click', () => {
     const _urlParams = new URLSearchParams(location.search);
     const _paramSlides = _urlParams.getAll('slide').filter(Boolean);
     const _paramPaths = _urlParams.getAll('path');
+    if (_paramPaths.some(isAnnotationPath)) {
+        location.replace('/tissue-annotation' + location.search);
+        return;
+    }
     const _paramSlideIds = _urlParams.getAll('slideId');
     const _paramSlide = _paramSlides[0] || null;
     const _paramPath = _paramPaths.length ? _paramPaths[0] : _urlParams.get('path');

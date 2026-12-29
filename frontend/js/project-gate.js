@@ -181,7 +181,7 @@ export function createProjectGate({ getProjects, metrics, actions, enter, onRead
         if (!source.length) {
             const empty = document.createElement('div');
             empty.className = 'project-gate-empty';
-            empty.textContent = 'No projects yet. Projects can be created in AI Projects.';
+            empty.textContent = 'No projects yet. Projects can be created in AI Products.';
             $projectGateList.appendChild(empty);
             return;
         }

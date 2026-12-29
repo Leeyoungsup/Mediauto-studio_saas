@@ -3,10 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MeDIAuto AI — AI Projects</title>
+    <title>MeDIAuto AI — AI Products</title>
     <link rel="icon" href="assets/app_icon.ico">
     <link rel="stylesheet" href="css/shared-header.css?v=20261229-projects">
     <link rel="stylesheet" href="css/home.css?v=20261229-projects">
+    <link rel="stylesheet" href="css/product-catalog.css?v=20261229-catalog">
 </head>
 <body class="project-page">
     <div id="shared-header-root"></div>
@@ -103,9 +104,23 @@
             </form>
         </dialog>
 
-        <section class="home-section project-management-section">
+        <header class="product-heading">
+            <div>
+                <h1>AI Products</h1>
+                <p>Choose a slide collection to explore a model and review its results in AI Viewer.</p>
+            </div>
+            <button class="home-action-btn secondary" id="product-toggle">Project list</button>
+        </header>
+        <section id="product-catalog">
+            <div class="product-tools">
+                <div id="product-filters" role="group" aria-label="Product family"></div>
+                <small>AI-generated illustrations · For reference only</small>
+            </div>
+            <div id="product-grid">Loading products…</div>
+        </section>
+        <section id="project-management" class="home-section project-management-section" hidden>
             <div class="section-header">
-                <h2 class="section-title">AI Projects</h2>
+                <h2 class="section-title">Project list</h2>
                 <div class="section-actions">
                     <button id="btn-new-project" class="home-action-btn">New Project</button>
                     <button id="btn-refresh-projects" class="home-action-btn secondary">Refresh</button>
@@ -141,7 +156,7 @@
         <span>MeDIAuto Studio &copy; 2024-2026</span>
     </footer>
 
-    <script src="js/shared-header.js?v=20261229-projects"></script>
-    <script type="module" src="js/projects.js?v=20261229-projects"></script>
+    <script src="js/shared-header.js?v=20261229-catalog"></script>
+    <script type="module" src="js/projects.js?v=20261229-catalog"></script>
 </body>
 </html>

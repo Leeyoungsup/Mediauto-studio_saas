@@ -1,5 +1,5 @@
 import { bindSlideSelection } from './slide-selection.js?v=20261229-projects';
-import { createProjectGate } from './project-gate.js?v=20261229-projects';
+import { createProjectGate } from './project-gate.js?v=20261229-catalog';
 import { applyPdScoreColors, cpsCounts, PD_L1_CPS_COLORS } from './pd-score.js?v=20261217-confidence-preferences';
 import { setQuantiFormula, setQuantiCountFormula } from './quanti-formula.js?v=20261014-flat5-labels';
 import { bindFixedAreaTools } from './annotation-area.js?v=20260914-area-toggle-01';
@@ -576,7 +576,7 @@ function openUploadPopup(files, targetPath = currentBrowsePath) {
     const w = 520, h = 600;
     const left = (screen.width - w) / 2, top = (screen.height - h) / 2;
     window.open(
-        `/upload?path=${encodeURIComponent(targetPath || projectName)}`,
+        `/upload?workspace=annotation&path=${encodeURIComponent(targetPath || projectName)}`,
         'upload_popup',
         `width=${w},height=${h},left=${left},top=${top},resizable=yes,scrollbars=yes`
     );
