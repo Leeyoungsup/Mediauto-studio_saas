@@ -7,21 +7,11 @@
     <link rel="icon" href="assets/app_icon.ico">
     <link rel="stylesheet" href="css/shared-header.css?v=20261229-projects">
     <link rel="stylesheet" href="css/home.css?v=20261229-products-nav">
-    <link rel="stylesheet" href="css/review-home.css?v=20261229-review">
+    <link rel="stylesheet" href="css/review-home.css?v=20261229-compare">
 </head>
 <body class="home-dashboard">
     <div id="shared-header-root"></div>
     <main class="home-main">
-        <header class="review-heading">
-            <div>
-                <h1>AI review workspace</h1>
-                <p>Choose a product, check its results against the slide and share your feedback.</p>
-            </div>
-            <div class="review-actions">
-                <button type="button" id="quick-upload" hidden>Upload slide</button>
-                <button type="button" id="open-feedback" class="review-primary">Share feedback</button>
-            </div>
-        </header>
         <section class="review-showcase" aria-label="Choose a product to review">
             <div class="review-tabs">
                 <div id="review-products" role="group" aria-label="AI products"></div>
@@ -30,15 +20,16 @@
             </div>
             <div id="review-feature" aria-live="polite">Loading products…</div>
         </section>
-        <section class="recent-section">
-            <div class="section-header">
-                <h2 class="section-title">Recently opened</h2>
-                <button id="recent-toggle" aria-expanded="false" aria-controls="recent-grid" class="section-link" hidden>Show all</button>
+        <aside class="review-heading">
+            <div>
+                <h2>What did you notice?</h2>
+                <p>Tell the research team about a result or a step that was hard to use.</p>
             </div>
-            <div class="recent-grid" id="recent-grid">
-                <div class="recent-empty">Loading slides…</div>
+            <div class="review-actions">
+                <button type="button" id="quick-upload" hidden>Upload slide</button>
+                <button type="button" id="open-feedback" class="review-primary">Share feedback ↗</button>
             </div>
-        </section>
+        </aside>
         <details class="home-section review-stats">
             <summary>Slide counts by project and hospital</summary>
             <div class="project-dashboard-charts" id="project-dashboard-charts">
@@ -74,6 +65,6 @@
     </footer>
 
     <script src="js/shared-header.js?v=20261229-products-nav"></script>
-    <script type="module" src="js/home.js?v=20261229-review"></script>
+    <script type="module" src="js/home.js?v=20261229-compare"></script>
 </body>
 </html>

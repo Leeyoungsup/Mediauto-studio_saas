@@ -1,5 +1,5 @@
 import { buildCatalog } from './product-data.js?v=20261229-wsi';
-import { loadProductCover } from './product-cover.js?v=20261229-review';
+import { mountComparison } from './review-comparison.js?v=20261229-compare';
 import { esc } from './common-utils.js?v=20261204-folder-icon';
 
 const byId = id => document.getElementById(id);
@@ -17,38 +17,26 @@ let selection = {};
 try { selection = JSON.parse(sessionStorage.getItem(selectionKey)) || {}; } catch { /* Storage unavailable */ }
 
 function selectDataset(card, index) {
-    const { path, label, project } = card.datasets[index];
+    const { path, project } = card.datasets[index];
     selection = { product: card.title, path };
     try { sessionStorage.setItem(selectionKey, JSON.stringify(selection)); } catch { /* Optional */ }
     const count = Number(project.slide_count || 0);
     const choices = card.datasets.map((dataset, i) =>
         `<button data-choice="${i}" aria-pressed="${i === index}">${esc(dataset.label || 'Slides')}</button>`).join('');
+    const action = card.annotation
+        ? '<a href="/cell-annotation" class="review-primary">Open cell annotation →</a>'
+        : `<a href="/ai?path=${encodeURIComponent(path)}" class="review-primary">Open collection →</a>
+           <span>${count} slide${count === 1 ? '' : 's'}</span>`;
     feature.innerHTML = `<div class="review-copy">
-        <h2>${esc(card.title)}</h2>
+        <div class="review-kicker">Pathology AI · Interactive review</div>
+        <h1>${esc(card.title)}</h1>
         <p>${esc(card.summary)}</p>
         ${card.review ? `<p class="focus-note"><strong>Review focus</strong> ${esc(card.review)}</p>` : ''}
         ${card.datasets.length > 1 ? `<div class="review-choices" role="group" aria-label="Slide collection">${choices}</div>` : ''}
-        <div class="review-start">
-            <a href="/ai?path=${encodeURIComponent(path)}" class="review-primary">Open collection →</a>
-            <span>${count} slide${count === 1 ? '' : 's'}</span>
-        </div>
+        <div class="review-start">${action}</div>
     </div>
-    <div class="review-image">
-        <span>${card.review ? 'Loading slide…' : 'No preview available'}</span>
-        ${card.review ? `<small>Original slide · ${esc(label)}</small>` : ''}
-    </div>`;
-    const target = feature.querySelector('.review-image');
-    if (card.review) loadProductCover(path).then(url => {
-        if (!target.isConnected) return;
-        if (!url) {
-            target.textContent = 'Preview unavailable';
-            return;
-        }
-        const img = document.createElement('img');
-        img.alt = `${card.title} · ${label}`;
-        img.src = url;
-        target.firstElementChild.replaceWith(img);
-    });
+    <div class="comparison">No comparison available for this project.</div>`;
+    mountComparison(feature.querySelector('.comparison'), card, path);
     feature.querySelectorAll('[data-choice]').forEach(button => {
         button.addEventListener('click', () => {
             selectDataset(card, Number(button.dataset.choice));
@@ -65,6 +53,14 @@ function selectProduct(index, dataset = 0) {
 
 export function showReviewProducts(projects) {
     cards = buildCatalog(projects);
+    if (cards.length) {
+        cards.push({
+            title: 'AI-assisted labeling', annotation: true,
+            summary: 'Compare the original tissue with suggested cell labels before opening the annotation workspace.',
+            review: 'Look for missed cells, duplicate labels and classifications that need correction.',
+            datasets: [{ path: '', project: {} }],
+        });
+    }
     picker.innerHTML = cards.map(card => `<option>${esc(card.title)}</option>`).join('');
     picker.disabled = !cards.length;
     tabs.innerHTML = cards.map(card => `<button>${esc(card.title)}</button>`).join('');
@@ -75,7 +71,8 @@ export function showReviewProducts(projects) {
         feature.textContent = 'No AI products are available yet.';
         return;
     }
-    const index = Math.max(0, cards.findIndex(card => card.title === selection.product));
+    const saved = cards.findIndex(card => card.title === selection.product);
+    const index = saved >= 0 ? saved : Math.max(0, cards.findIndex(card => card.family === 'Quanti HE'));
     const dataset = cards[index].datasets.findIndex(item => item.path === selection.path);
     selectProduct(index, Math.max(0, dataset));
 }

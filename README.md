@@ -108,7 +108,7 @@ PyQt5 기반 데스크톱 앱(MeDICus Studio)의 코어 로직을 FastAPI 백엔
 │   │   └── version.css            # 버전 이력 페이지
 │   └── js/
 │       ├── api.js                 # REST 클라이언트 + JWT 자동 관리 + 미디어 티켓
-│       ├── home.js                # 최근 슬라이드 및 대시보드
+│       ├── home.js                # 제품별 원본·AI 비교 및 대시보드
 │       ├── project-charts.js      # 프로젝트·병원별 슬라이드 차트
 │       ├── project-session.js     # Home과 AI Products의 세션 및 API 요청
 │       ├── projects.js            # 프로젝트 목록, 편집, 작업공간 선택
@@ -395,3 +395,8 @@ Windows에서는 `start.bat`를 실행한다. 기본 주소는 `http://localhost
 - [docs/SECURITY.md](docs/SECURITY.md) — 인증·인가·암호화·감사 로그·운영
 - [docs/COMPLIANCE_STATUS.md](docs/COMPLIANCE_STATUS.md) — 의료기기 SW 규격 충족 현황
 - [docs/color_match_analysis.md](docs/color_match_analysis.md) — Hamamatsu NDP 색 매칭 분석
+
+
+### 홈 비교 이미지 배포
+
+서버의 `docs/MeDIAuto-AI (1) (1).html`을 원본 그대로 유지합니다. `backend/app/review_examples.py`에서 파일 해시를 확인한 뒤 포함된 WebP 이미지 쌍만 읽습니다. 이 파일은 공개 정적 폴더에 복사하지 않습니다. 자료를 갱신할 때는 비교 영역과 항목 ID를 확인하고 `SOURCE_SHA256`을 갱신한 뒤 백엔드를 재시작합니다. 파일이 없거나 해시가 일치하지 않으면 비교 기능을 비활성화하고 가능한 경우 프로젝트 원본 이미지만 표시합니다.

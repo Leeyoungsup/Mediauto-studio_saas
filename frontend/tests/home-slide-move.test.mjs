@@ -3,12 +3,12 @@ import test from 'node:test';
 import { setImmediate as nextTurn } from 'node:timers/promises';
 
 // Exercise the actual page modules with an isolated, in-memory slide inventory.
-test('moving slides refreshes the project list and recent cards on returning Home', async t => {
+test('moving slides refreshes the project list and Home inventory on returning Home', async t => {
     const nodes = new Map();
     const listeners = new Map();
     const actions = [];
     const notifications = [];
-    let relativePath = 'project/folder';
+    let moved = false;
     let projectRequests = 0;
     function element() {
         return {
@@ -39,19 +39,13 @@ test('moving slides refreshes the project list and recent cards on returning Hom
         fetch: async (path, options) => {
             if (path === '/api/slides/project/move-slides-to-top') {
                 assert.equal(options.body.get('name'), 'project');
-                relativePath = 'project';
+                moved = true;
                 return Response.json({ moved: ['folder/sample.svs'], skipped: [] });
             }
             if (path === '/api/slides/projects') {
                 projectRequests++;
-                return Response.json({ projects: [{ name: 'project', folder_count: 1 }] });
+                return Response.json({ projects: [{ name: 'project', folder_count: moved ? 0 : 1 }] });
             }
-            if (path === '/api/slides/dashboard') {
-                return Response.json({
-                    recent_slides: [{ filename: 'sample.svs', rel_path: relativePath, last_opened_page: 'ai' }],
-                });
-            }
-            if (path === '/api/auth/media-ticket') return Response.json({ str_token: 'ticket' });
             throw new Error(path);
         },
     };
@@ -63,8 +57,7 @@ test('moving slides refreshes the project list and recent cards on returning Hom
 
     await import('../js/home.js');
     await nextTurn();
-    const grid = byId('recent-grid');
-    assert.equal(grid.children[0].href, '/ai?slide=sample.svs&path=project%2Ffolder');
+    assert.equal(projectRequests, 1);
     await import('../js/projects.js');
     await nextTurn();
     const before = projectRequests;
@@ -73,5 +66,6 @@ test('moving slides refreshes the project list and recent cards on returning Hom
     assert.deepEqual(notifications, ['Moved 1 slide(s).']);
     listeners.get('pageshow')({ persisted: true });
     await nextTurn();
-    assert.equal(grid.children[0].href, '/ai?slide=sample.svs&path=project');
+    assert.equal(projectRequests, before + 2);
+    assert.equal(moved, true);
 });

@@ -28,6 +28,7 @@ def test_page_routes_and_legacy_bookmarks():
         assert "immutable" in client.get("/js/project-gate.js?v=1").headers["cache-control"]
         assert client.get("/js/data-linkage.js").status_code == 404
         assert 'id="project-dialog"' not in client.get("/home").text
+        assert 'id="recent-grid"' not in client.get("/home").text
         assert 'id="recent-grid"' not in client.get("/project").text
 
 
