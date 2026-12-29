@@ -430,6 +430,24 @@ body.project-page .project-dashboard-charts { display: none; }
     background: #fff;
     padding: 8px;
 }
+.project-ai-task-group {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    min-width: 0;
+    margin: 0;
+    padding: 2px 8px 7px;
+    border: 1px solid var(--home-border);
+    border-radius: 7px;
+}
+.project-ai-task-group legend {
+    padding: 0 4px;
+    color: var(--home-text);
+    font-size: 12px;
+    font-weight: 600;
+}
+.project-ai-task-group .project-ai-item { border: 0; padding: 4px; }
 .project-ai-row,
 .project-ai-sub-row {
     display: flex !important;

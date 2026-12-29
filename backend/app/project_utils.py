@@ -320,7 +320,7 @@ def list_project_dirs() -> list[Path]:
 def project_public_info(dict_doc: Optional[dict]) -> dict:
     dict_doc = dict_doc or {}
     list_tasks = []
-    for task in dict_doc.get("list_project_ai_tasks") or []:
+    for task in project_ai_tasks(dict_doc.get("list_project_ai_tasks")):
         dict_task = {"model": task.get("model", ""), "variant": task.get("variant", "")}
         if task.get("target_mpp") is not None:
             dict_task["target_mpp"] = float(task.get("target_mpp"))
@@ -370,6 +370,13 @@ def clean_ai_tasks(list_raw: list) -> list[dict]:
             dict_entry["target_mpp"] = float_mpp
         list_clean.append(dict_entry)
     return list_clean
+
+
+def project_ai_tasks(tasks: Optional[list[dict]]) -> list[dict]:
+    return [
+        task for task in (tasks or [])
+        if not (task.get("model") in ("Quanti PD-L1", "PD-Score") and task.get("variant") == "Stomach")
+    ]
 
 
 def parse_ai_tasks_json(tasks_json: str) -> list[dict]:
@@ -435,7 +442,7 @@ async def upsert_project_info(
                 "str_due_date": str_due_date.strip(),
                 "str_description": str_description.strip(),
                 "bool_project_ai_enabled": bool(bool_project_ai_enabled),
-                "list_project_ai_tasks": clean_ai_tasks(list_project_ai_tasks or []),
+                "list_project_ai_tasks": project_ai_tasks(clean_ai_tasks(list_project_ai_tasks or [])),
                 "bool_annotation_ai_enabled": bool(dict_annotation_ai.get("enabled")),
                 "str_annotation_ai_key": dict_annotation_ai.get("key", ""),
                 "dt_updated_at": dt_now,

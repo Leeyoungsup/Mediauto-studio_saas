@@ -29,7 +29,7 @@ from app.ai_pipelines.dedup import (
     processing_metadata,
     suppress_excluded_classes_overlapping_visible,
 )
-from app.ai_pipelines.patch_reader import AIPatchReader
+from app.ai_pipelines.patch_reader import AIPatchReader, NDPI_ANNOTATION_READER
 from app.ai_pipelines.resolution import (
     QUANTI_INPUT_SIZE, quanti_patch_size,
     preserve_previous_resolution_cache,
@@ -53,6 +53,14 @@ from app.ai_pipelines.tissue_mask import build_valid_patch_list
 from app.config import settings
 from app.slide_manager import slide_manager
 from app.tile_generator import slide_source_signature, source_marker_matches_file_stat
+
+
+def _marker_processing_metadata(config, slide_path):
+    metadata = processing_metadata()
+    annotation_cps = config.get("checkpoint_task") in ("PDL1_Stomach_CPS", "PDL1_Breast_CPS")
+    if annotation_cps and Path(slide_path).suffix.lower() == ".ndpi":
+        metadata["patch_reader_version"] = NDPI_ANNOTATION_READER
+    return metadata
 
 
 def marker_model_runtime_metadata(dict_config: dict) -> dict:
@@ -191,6 +199,8 @@ def run_marker_detection_pipeline(
             update_task(task_id, status="error", error=f"Model file not found: {model_path}")
             return
         dict_model_runtime = marker_model_runtime_metadata(dict_config)
+        processing = _marker_processing_metadata(dict_config, info.file_path)
+        annotation_ndpi = processing["patch_reader_version"] == NDPI_ANNOTATION_READER
 
         # ── text text ──
         if cache_path.exists():
@@ -207,6 +217,10 @@ def run_marker_detection_pipeline(
                     raise ValueError("stale cache missing excluded_cells")
                 if not cache_has_current_detection_postprocess(cached):
                     raise ValueError("stale cache resolution or detection post-processing")
+                # Only a new inference request requires the new input policy.
+                # Saved results and background scans retain their existing rules.
+                if annotation_ndpi and cached.get("patch_reader_version") != NDPI_ANNOTATION_READER:
+                    raise ValueError("stale PD-L1 CPS NDPI input preprocessing")
                 # HER2 currently opts into a different head. Match the model
                 # architecture and weights so an old flat-model cache cannot
                 # mask a hierarchical-model test.
@@ -343,7 +357,7 @@ def run_marker_detection_pipeline(
         slide = info.slide
         slide_path = info.file_path
         width, height = info.dimensions
-        image_size = quanti_patch_size(info.mpp)
+        image_size = quanti_patch_size(info.mpp, annotation_half=annotation_ndpi)
 
         from app.cpu_layout import INT_AI
         from app.memory_budget import get_memory_budget
@@ -380,7 +394,7 @@ def run_marker_detection_pipeline(
         if n_valid == 0:
             empty_score = score_fn(np.empty(0, dtype=np.int32))
             empty_result = {
-                **processing_metadata(),
+                **processing,
                 "total_cells": 0, "cells": [],
                 "excluded_cells": [],
                 "class_names": {str(k): v for k, v in dict_class_names.items() if k not in list_exclude},
@@ -403,6 +417,7 @@ def run_marker_detection_pipeline(
             slide_path=slide_path,
             image_size=image_size,
             output_size=QUANTI_INPUT_SIZE,
+            annotation_ndpi=annotation_ndpi,
             icc_transform=info.icc_transform,
         )
 
@@ -655,7 +670,7 @@ def run_marker_detection_pipeline(
             score_key: score_dict,
             "source": dict_source,
             **patch_coordinate_metadata(info.file_path),
-            **processing_metadata(),
+            **processing,
             **(extra_fields or {}),
         }
 

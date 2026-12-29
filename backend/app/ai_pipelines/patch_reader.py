@@ -1,6 +1,6 @@
 """Read AI patches from valid level-0 viewer tiles, falling back to the source.
 
-Both paths use the base viewer color transform (ICC or Hamamatsu NDP LUT).
+By default both paths use the base viewer color transform (ICC or Hamamatsu NDP LUT).
 Only tiles/<slide>/0 is used, never the extra NDP-fit variant ndpmatch/0.
 Existing
 Philips missing-tile generation is preserved; OpenSlide sources never generate
@@ -9,7 +9,10 @@ viewer tiles on the inference path.
 
 from __future__ import annotations
 
+from io import BytesIO
 from pathlib import Path
+
+from PIL import Image
 
 import cv2
 import numpy as np
@@ -26,6 +29,9 @@ from app.thread_slide_pool import get_thread_slide
 from app.slide_manager import STAGE_READ_SIZE, TILE_SIZE_OUT, build_color_corrector
 
 
+NDPI_ANNOTATION_READER = "level0-ndpi-source-jpeg90-pil-half-v2"
+
+
 class AIPatchReader:
     def __init__(
         self,
@@ -35,8 +41,10 @@ class AIPatchReader:
         output_size: int = 512,
         icc_transform=None,
         wait_for_viewer: bool = True,
+        annotation_ndpi: bool = False,
     ):
         self.slide_id = slide_id
+        self.annotation_ndpi = annotation_ndpi and Path(slide_path).suffix.lower() == ".ndpi"
         self.slide_path = slide_path
         self.image_size = int(image_size)
         self.output_size = int(output_size)
@@ -48,6 +56,8 @@ class AIPatchReader:
         self._source_color_apply = None
 
     def read_tensor(self, patch_x: int, patch_y: int):
+        if self.annotation_ndpi:
+            return self._read_direct_tensor(patch_x, patch_y)
         if self.is_philips or self._has_valid_openslide_tiles():
             tensor = self._read_cached_tile_tensor(patch_x, patch_y)
             if tensor is not None:
@@ -74,8 +84,11 @@ class AIPatchReader:
         return self._tile_cache_valid
 
     def _to_tensor(self, obj_rgb):
-        patch_np = np.asarray(obj_rgb)
-        patch_resized = cv2.resize(patch_np, (self.output_size, self.output_size))
+        size = (self.output_size, self.output_size)
+        if self.annotation_ndpi:
+            patch_resized = np.asarray(obj_rgb.resize(size, Image.Resampling.BILINEAR))
+        else:
+            patch_resized = cv2.resize(np.asarray(obj_rgb), size)
         return torch.from_numpy(patch_resized.copy()).permute(2, 0, 1).float() / 255.0
 
     def _read_philips_tile_tensor(self, patch_x: int, patch_y: int):
@@ -90,7 +103,6 @@ class AIPatchReader:
         tile_span = STAGE_READ_SIZE[0]
         if tile_span != TILE_SIZE_OUT or patch_x < 0 or patch_y < 0:
             return None  # Direct reader handles other coordinate layouts.
-        from PIL import Image
 
         left, top = int(patch_x), int(patch_y)
         right, bottom = left + self.image_size, top + self.image_size
@@ -145,6 +157,14 @@ class AIPatchReader:
                 (self.image_size, self.image_size),
             )
             patch_rgb = image_to_white_rgb(patch)
+            if self.annotation_ndpi:
+                # Match Cell Annotation NDPI export before resizing. Viewer
+                # tiles already have display corrections baked into them.
+                with BytesIO() as buffer:
+                    patch_rgb.save(buffer, "JPEG", quality=90)
+                    buffer.seek(0)
+                    with Image.open(buffer) as decoded:
+                        return self._to_tensor(decoded)
             if self.is_philips:
                 if self.icc_transform is not None:
                     from PIL import ImageCms

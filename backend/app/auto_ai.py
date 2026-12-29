@@ -726,6 +726,7 @@ async def _scan_and_infer_once() -> None:
     """
     from app.database import is_db_connected, get_db
     from app import slide_store
+    from app.project_utils import project_ai_tasks
 
     if not is_db_connected():
         return
@@ -758,7 +759,7 @@ async def _scan_and_infer_once() -> None:
         str_project_path = (dict_project.get("str_project_path") or "").replace("\\", "/").strip("/")
         list_tasks = []
         if dict_project.get("bool_project_ai_enabled"):
-            list_tasks.extend(dict_project.get("list_project_ai_tasks") or [])
+            list_tasks.extend(project_ai_tasks(dict_project.get("list_project_ai_tasks")))
         dict_unique_tasks = {}
         for dict_task in list_tasks:
             str_model_key = dict_task.get("model") or ""

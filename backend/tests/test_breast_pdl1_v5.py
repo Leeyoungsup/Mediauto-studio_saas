@@ -61,3 +61,25 @@ def test_rejects_wrong_checkpoint(organ, key, bad_value, monkeypatch, tmp_path):
     pipeline.run_pd_score("task", "slide", None, variant)
     assert updates[-1]["status"] == "error"
     assert f"expected {key}=" in updates[-1]["error"]
+
+
+@pytest.mark.parametrize("organ", ["Stomach", "Breast"])
+@pytest.mark.parametrize("test", "ABC")
+def test_v5_ndpi_uses_annotation_color(organ, test):
+    config = PD_SCORE_CONFIG[f"{organ}_Test_{test}"]
+    metadata = pipeline._marker_processing_metadata(config, "slide.NDPI")
+    assert metadata["patch_reader_version"] == pipeline.NDPI_ANNOTATION_READER
+    assert metadata["input_mpp"] == 0.5
+    assert pipeline._marker_processing_metadata(config, "slide.svs") == pipeline.processing_metadata()
+
+
+@pytest.mark.parametrize("variant", ["Lung", "Stomach"])
+def test_non_v5_ndpi_keeps_display_color(variant):
+    config = PD_SCORE_CONFIG[variant]
+    assert pipeline._marker_processing_metadata(config, "slide.ndpi") == pipeline.processing_metadata()
+
+
+def test_cps_ndpi_rounds_export_width_before_splitting():
+    mpp = 0.22971079604960098
+    assert pipeline.quanti_patch_size(mpp, annotation_half=True) == 1115
+    assert pipeline.quanti_patch_size(mpp) == 1114

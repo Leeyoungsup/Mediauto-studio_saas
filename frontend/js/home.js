@@ -70,13 +70,10 @@
         { model: 'Quanti HE', variant: 'Stomach', label: 'Quanti HE - Stomach' },
         { model: 'Quanti HE', variant: 'Breast', label: 'Quanti HE - Breast' },
         { model: 'Quanti HE', variant: 'Other', label: 'Quanti HE - Other' },
-        { model: 'Quanti PD-L1', variant: 'Stomach', label: 'Quanti PD-L1 - Stomach (CPS)' },
-        { model: 'Quanti PD-L1', variant: 'Stomach_Test_A', label: 'Quanti PD-L1 - Stomach (CPS)_Test A' },
-        { model: 'Quanti PD-L1', variant: 'Stomach_Test_B', label: 'Quanti PD-L1 - Stomach (CPS)_Test B' },
-        { model: 'Quanti PD-L1', variant: 'Stomach_Test_C', label: 'Quanti PD-L1 - Stomach (CPS)_Test C' },
-        { model: 'Quanti PD-L1', variant: 'Breast_Test_A', label: 'Quanti PD-L1 - Breast (CPS)_Test A' },
-        { model: 'Quanti PD-L1', variant: 'Breast_Test_B', label: 'Quanti PD-L1 - Breast (CPS)_Test B' },
-        { model: 'Quanti PD-L1', variant: 'Breast_Test_C', label: 'Quanti PD-L1 - Breast (CPS)_Test C' },
+        ...['Stomach', 'Breast'].flatMap(tissue => ['A', 'B', 'C'].map(test => ({
+            model: 'Quanti PD-L1', variant: `${tissue}_Test_${test}`,
+            group: `Quanti PD-L1 - ${tissue} (CPS)`, label: `Test ${test}`,
+        }))),
         { model: 'Quanti PD-L1', variant: 'Lung', label: 'Quanti PD-L1 - Lung (TPS)' },
         { model: 'Quanti IHC', variant: 'HER2', label: 'Quanti IHC - HER2' },
         { model: 'Quanti IHC', variant: 'ER_PR', label: 'Quanti IHC - ER/PR (Allred)' },
@@ -343,6 +340,7 @@
             }
         }
         $projectAiTaskList.innerHTML = '';
+        const groups = new Map();
         for (const opt of PROJECT_AI_TASK_OPTIONS) {
             const wrap = document.createElement('div');
             wrap.className = 'project-ai-item';
@@ -388,7 +386,20 @@
                     </label>
                 `;
             }
-            $projectAiTaskList.appendChild(wrap);
+            if (!opt.group) {
+                $projectAiTaskList.appendChild(wrap);
+                continue;
+            }
+            if (!groups.has(opt.group)) {
+                const group = document.createElement('fieldset');
+                group.className = 'project-ai-task-group';
+                const legend = document.createElement('legend');
+                legend.textContent = opt.group;
+                group.appendChild(legend);
+                groups.set(opt.group, group);
+                $projectAiTaskList.appendChild(group);
+            }
+            groups.get(opt.group).appendChild(wrap);
         }
         setProjectAiListEnabled(Boolean($projectAiEnabledInput?.checked));
     }
@@ -414,7 +425,8 @@
 
     function summarizeProjectAi(info) {
         if (!info?.project_ai_enabled) return '-';
-        const tasks = Array.isArray(info.project_ai_tasks) ? info.project_ai_tasks : [];
+        const tasks = (Array.isArray(info.project_ai_tasks) ? info.project_ai_tasks : [])
+            .filter(task => !(['Quanti PD-L1', 'PD-Score'].includes(task?.model) && task?.variant === 'Stomach'));
         if (!tasks.length) return '<span class="project-ai-badge muted">Enabled, empty</span>';
         const labels = tasks.map(task => {
             const opt = PROJECT_AI_TASK_OPTIONS.find(item => item.model === task?.model && item.variant === task?.variant);
@@ -427,7 +439,7 @@
                 };
             }
             return {
-                label: opt?.label || [task?.model, task?.variant].filter(Boolean).join(' - '),
+                label: opt ? [opt.group, opt.label].filter(Boolean).join(' · ') : [task?.model, task?.variant].filter(Boolean).join(' - '),
                 cls: modelClass,
             };
         }).filter(item => item.label);

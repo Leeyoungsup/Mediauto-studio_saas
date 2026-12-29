@@ -93,3 +93,20 @@ def test_base_tiles_not_ndpmatch_variant(tmp_path, monkeypatch):
     monkeypatch.setattr(reader,'_has_valid_openslide_tiles',lambda:True)
     monkeypatch.setattr(reader,'_to_tensor',lambda im:np.array(im))
     assert np.all(reader.read_tensor(0,0) == 100)
+
+
+def test_annotation_ndpi_bypasses_display_tiles_and_color_correction(tmp_path, monkeypatch):
+    raw = np.random.default_rng(11).integers(0, 256, (1114, 1114, 3), dtype=np.uint8)
+    slide = SimpleNamespace(read_region=lambda xy, level, size: Image.fromarray(raw))
+    monkeypatch.setattr(pr, 'get_thread_slide', lambda *args: slide)
+    monkeypatch.setattr(pr, 'build_color_corrector', lambda *_: pytest.fail('display transform'))
+    reader = pr.AIPatchReader('id', 'source.NDPI', 1114, wait_for_viewer=False, annotation_ndpi=True)
+    monkeypatch.setattr(reader, '_has_valid_openslide_tiles', lambda: pytest.fail('display tiles'))
+    path = tmp_path / 'export.jpeg'
+    Image.fromarray(raw).save(path, 'JPEG', quality=90, optimize=True)
+    with Image.open(path) as exported:
+        pixels = np.asarray(exported.resize((512, 512), Image.Resampling.BILINEAR))
+        expected = pixels.transpose(2, 0, 1).astype(np.float32) / 255
+    actual = reader.read_tensor(0, 0)
+    assert actual.shape == (3, 512, 512)
+    np.testing.assert_array_equal(actual.numpy(), expected)
