@@ -1,4 +1,4 @@
-"""Breast CPS uses three distinct V5 sources and the shared Quanti pipeline."""
+"""Breast and Stomach CPS use organ-specific V5 sources and the shared Quanti pipeline."""
 from types import SimpleNamespace
 
 import numpy as np
@@ -9,10 +9,15 @@ from app.ai_pipelines.scoring import PD_SCORE_CONFIG
 from app.project_utils import normalize_annotation_ai_config
 
 
-@pytest.mark.parametrize("test,source", [("A", "AI"), ("B", "AI2"), ("C", "Manual")])
-def test_breast_cps_variant(test, source, tmp_path, monkeypatch):
-    variant = f"Breast_Test_{test}"
-    annotation = normalize_annotation_ai_config(True, f"quanti_pd_l1_breast_test_{test.lower()}")
+@pytest.mark.parametrize("organ,code,sources", [
+    ("Stomach", "ST", ["AI", "AI_manual", "Manual"]),
+    ("Breast", "BR", ["AI", "AI2", "Manual"]),
+])
+@pytest.mark.parametrize("test", "ABC")
+def test_cps_variant(organ, code, sources, test, tmp_path, monkeypatch):
+    source = sources["ABC".index(test)]
+    variant = f"{organ}_Test_{test}"
+    annotation = normalize_annotation_ai_config(True, f"quanti_pd_l1_{variant.lower()}")
     assert annotation["variant"] == variant
     monkeypatch.setattr(pipeline.settings, "AI_RESULTS_DIR", str(tmp_path))
     monkeypatch.setattr(pipeline.slide_manager, "get", lambda _: SimpleNamespace(file_path="sample.ndpi"))
@@ -20,9 +25,10 @@ def test_breast_cps_variant(test, source, tmp_path, monkeypatch):
     monkeypatch.setattr(pipeline, "run_marker_detection_pipeline", request.update)
     pipeline.run_pd_score("task", "slide", None, variant)
     config = request["dict_config"]
-    assert config["model_file"] == f"PDL1_BR_CPS_Test_{test}_V5.pt"
+    assert config["model_file"] == f"PDL1_{code}_CPS_Test_{test}_V5.pt"
     assert config["model_arch"] == "breast_pdl1_v5"
     assert config["checkpoint_source"] == source
+    assert config["checkpoint_task"] == f"PDL1_{organ}_CPS"
     assert request["cache_path"].name.endswith(f"_{variant}.json")
     assert request["float_score_conf_threshold"] == 0.1
     for key in ("class_names", "class_colors", "class_schema", "exclude_classes"):
@@ -32,12 +38,17 @@ def test_breast_cps_variant(test, source, tmp_path, monkeypatch):
     assert score["score"] == 30
 
 
-@pytest.mark.parametrize("key,bad_value", [("version", "V4"), ("source", "Manual")])
-def test_breast_rejects_wrong_checkpoint(key, bad_value, monkeypatch, tmp_path):
+@pytest.mark.parametrize("organ,key,bad_value", [
+    ("Breast", "version", "V4"), ("Breast", "source", "Manual"),
+    ("Stomach", "source", "AI2"), ("Stomach", "task", "PDL1_Breast_CPS"),
+    ("Breast", "task", "PDL1_Stomach_CPS"),
+])
+def test_rejects_wrong_checkpoint(organ, key, bad_value, monkeypatch, tmp_path):
     import torch
 
-    config = PD_SCORE_CONFIG["Breast_Test_B"]
-    checkpoint = dict(version="V5", source="AI2", image_size=512, task="PDL1_Breast_CPS")
+    variant = f"{organ}_Test_B"
+    config = PD_SCORE_CONFIG[variant]
+    checkpoint = dict(version="V5", source=config["checkpoint_source"], image_size=512, task=config["checkpoint_task"])
     checkpoint[key] = bad_value
     torch.save(checkpoint, tmp_path / config["model_file"])
     monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
@@ -47,6 +58,6 @@ def test_breast_rejects_wrong_checkpoint(key, bad_value, monkeypatch, tmp_path):
     monkeypatch.setattr(pipeline, "_capture_marker_source", lambda _: {})
     updates = []
     monkeypatch.setattr(pipeline, "update_task", lambda _, **kw: updates.append(kw))
-    pipeline.run_pd_score("task", "slide", None, "Breast_Test_B")
+    pipeline.run_pd_score("task", "slide", None, variant)
     assert updates[-1]["status"] == "error"
     assert f"expected {key}=" in updates[-1]["error"]

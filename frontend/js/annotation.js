@@ -10,7 +10,7 @@ import { api } from './api.js?v=20261217-confidence-preferences';
 import { TissueAnnotationViewer } from './tissue-annotation-viewer.js?v=20260914-02';
 import { CellAnnotationViewer } from './cell-annotation-viewer.js?v=20260914-02';
 import { CellPatchWorkflow } from './cell-patch-workflow.js?v=20261014-patch-load-2';
-import { showVisualization } from './visualization.js?v=20261014-flat5-labels';
+import { showVisualization } from './visualization.js?v=20261229-stomach-cps';
 import { $, createFolderIcon, esc as _esc, normalizeUserRole as _normalizeUserRole, roleLabel as _roleLabel } from './common-utils.js?v=20261204-folder-icon';
 
 const confidencePreferences = createDetectionConfidencePreferences(
@@ -2215,6 +2215,9 @@ const CELL_ANNOTATION_AI_OPTIONS = [
     { key: 'quanti_he_stomach', label: 'Quanti HE-stomach', group: 'Inherited AI', inheritClasses: true, preset: 'quanti_he' },
     { key: 'quanti_he_other', label: 'Quanti HE-other', group: 'Inherited AI', inheritClasses: true, preset: 'quanti_he' },
     { key: 'quanti_pd_l1_stomach', label: 'Quanti PD-L1 - Stomach (CPS)', group: 'Inherited AI', inheritClasses: true, preset: 'pd_l1_stomach' },
+    { key: 'quanti_pd_l1_stomach_test_a', label: 'Quanti PD-L1 - Stomach (CPS)_Test A', group: 'Inherited AI', inheritClasses: true, preset: 'pd_l1_stomach' },
+    { key: 'quanti_pd_l1_stomach_test_b', label: 'Quanti PD-L1 - Stomach (CPS)_Test B', group: 'Inherited AI', inheritClasses: true, preset: 'pd_l1_stomach' },
+    { key: 'quanti_pd_l1_stomach_test_c', label: 'Quanti PD-L1 - Stomach (CPS)_Test C', group: 'Inherited AI', inheritClasses: true, preset: 'pd_l1_stomach' },
     { key: 'quanti_pd_l1_breast_test_a', label: 'Quanti PD-L1 - Breast (CPS)_Test A', group: 'Inherited AI', inheritClasses: true, preset: 'pd_l1_stomach' },
     { key: 'quanti_pd_l1_breast_test_b', label: 'Quanti PD-L1 - Breast (CPS)_Test B', group: 'Inherited AI', inheritClasses: true, preset: 'pd_l1_stomach' },
     { key: 'quanti_pd_l1_breast_test_c', label: 'Quanti PD-L1 - Breast (CPS)_Test C', group: 'Inherited AI', inheritClasses: true, preset: 'pd_l1_stomach' },
@@ -7194,6 +7197,9 @@ const AUTO_AI_TASK_OPTIONS = [
     { model: 'Quanti HE',      variant: 'Breast',  label: 'Quanti HE · Breast' },
     { model: 'Quanti HE',      variant: 'Other',   label: 'Quanti HE · Other' },
     { model: 'Quanti PD-L1',    variant: 'Stomach', label: 'Quanti PD-L1 · Stomach (CPS)' },
+    { model: 'Quanti PD-L1',    variant: 'Stomach_Test_A', label: 'Quanti PD-L1 - Stomach (CPS)_Test A' },
+    { model: 'Quanti PD-L1',    variant: 'Stomach_Test_B', label: 'Quanti PD-L1 - Stomach (CPS)_Test B' },
+    { model: 'Quanti PD-L1',    variant: 'Stomach_Test_C', label: 'Quanti PD-L1 - Stomach (CPS)_Test C' },
     { model: 'Quanti PD-L1',    variant: 'Breast_Test_A', label: 'Quanti PD-L1 - Breast (CPS)_Test A' },
     { model: 'Quanti PD-L1',    variant: 'Breast_Test_B', label: 'Quanti PD-L1 - Breast (CPS)_Test B' },
     { model: 'Quanti PD-L1',    variant: 'Breast_Test_C', label: 'Quanti PD-L1 - Breast (CPS)_Test C' },

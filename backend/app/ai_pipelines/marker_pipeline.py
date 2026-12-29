@@ -296,11 +296,11 @@ def run_marker_detection_pipeline(
             model = yolo_nn.yolo_v11_m(int_num_classes).to(device)
         else:
             raise ValueError(f"Unsupported marker model architecture: {str_model_arch}")
-        is_breast_v5 = str_model_arch == "breast_pdl1_v5"
-        checkpoint = torch.load(str(model_path), map_location=device, weights_only=is_breast_v5)
-        if is_breast_v5:
+        is_pdl1_v5 = str_model_arch == "breast_pdl1_v5"
+        checkpoint = torch.load(str(model_path), map_location=device, weights_only=is_pdl1_v5)
+        if is_pdl1_v5:
             expected = {"version": "V5", "source": dict_config["checkpoint_source"],
-                        "task": "PDL1_Breast_CPS", "image_size": QUANTI_INPUT_SIZE}
+                        "task": dict_config["checkpoint_task"], "image_size": QUANTI_INPUT_SIZE}
             for key, value in expected.items():
                 if checkpoint.get(key) != value:
                     raise ValueError(f"{model_path.name}: expected {key}={value}")

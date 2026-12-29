@@ -54,19 +54,24 @@ PD_SCORE_CONFIG = {
 }
 
 
-for _test, _source in (("A", "AI"), ("B", "AI2"), ("C", "Manual")):
-    PD_SCORE_CONFIG[f"Breast_Test_{_test}"] = {
-        "model_file": f"PDL1_BR_CPS_Test_{_test}_V5.pt",
-        "model_arch": "breast_pdl1_v5",
-        "checkpoint_architecture": "BreastDetector",
-        "checkpoint_source": _source,
-        "class_schema": "pdl1_flat_5class",
-        "num_classes": 5,
-        "class_names": PD_SCORE_CONFIG["Stomach"]["class_names"].copy(),
-        "class_colors": PD_SCORE_CONFIG["Stomach"]["class_colors"].copy(),
-        "score_type": "CPS",
-        "exclude_classes": [4],
-    }
+for _organ, _code, _sources in (
+    ("Breast", "BR", ("AI", "AI2", "Manual")),
+    ("Stomach", "ST", ("AI", "AI_manual", "Manual")),
+):
+    for _test, _source in zip("ABC", _sources):
+        PD_SCORE_CONFIG[f"{_organ}_Test_{_test}"] = {
+            "model_file": f"PDL1_{_code}_CPS_Test_{_test}_V5.pt",
+            "model_arch": "breast_pdl1_v5",
+            "checkpoint_architecture": "BreastDetector",
+            "checkpoint_source": _source,
+            "checkpoint_task": f"PDL1_{_organ}_CPS",
+            "class_schema": "pdl1_flat_5class",
+            "num_classes": 5,
+            "class_names": PD_SCORE_CONFIG["Stomach"]["class_names"].copy(),
+            "class_colors": PD_SCORE_CONFIG["Stomach"]["class_colors"].copy(),
+            "score_type": "CPS",
+            "exclude_classes": [4],
+        }
 
 
 def compute_pd_score(all_cls, tissue_type: str) -> dict:

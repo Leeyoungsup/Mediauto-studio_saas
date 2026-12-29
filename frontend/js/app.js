@@ -11,7 +11,7 @@ import { runPdL1Comparison } from './pd-l1-comparison.js';
 
 import { api } from './api.js?v=20261217-confidence-preferences';
 import { AiViewer } from './ai-viewer.js?v=20260914-02';
-import { showVisualization } from './visualization.js?v=20261014-flat5-labels';
+import { showVisualization } from './visualization.js?v=20261229-stomach-cps';
 import { $, createFolderIcon, esc as _esc, normalizeUserRole as _normalizeUserRole, roleLabel as _roleLabel } from './common-utils.js?v=20261204-folder-icon';
 
 const confidencePreferences = createDetectionConfidencePreferences(
@@ -157,13 +157,13 @@ const $btnRuler = $('#btn-ruler');
 // VS IHC
 const $btnVsMembrane = $('#btn-vs-membrane');
 const $btnPdScore = $('#btn-pd-score');
-const $pdL1BreastModels = $('#pd-l1-breast-models');
-const $btnPdL1Compare = $('#btn-pd-l1-compare');
-const PD_L1_BREAST_MODELS = new Map([
-    ['Breast_Test_A', 'Test A'],
-    ['Breast_Test_B', 'Test B'],
-    ['Breast_Test_C', 'Test C'],
-]);
+const pdL1Groups = ['Breast', 'Stomach'].map(organ => {
+    const group = $('#pd-l1-' + organ.toLowerCase() + '-models');
+    return { organ, group, button: group.querySelector('button') };
+});
+const PD_L1_CPS_MODELS = new Map(pdL1Groups.flatMap(({ organ }) =>
+    ['A', 'B', 'C'].map(test => [`${organ}_Test_${test}`, `Test ${test}`])
+));
 const $pdScoreResult = $('#pd-score-result');
 const $pdScoreLabel = $('#pd-score-label');
 const $pdScoreValue = $('#pd-score-value');
@@ -678,10 +678,12 @@ function _renderProjectDefaultAi() {
         if (!button.hidden) visibleTabs.add('ihc-tab');
     }
     const pdModels = models.get('Quanti PD-L1');
-    const availableBreastModels = [...PD_L1_BREAST_MODELS.keys()].filter(model => pdModels?.has(model));
-    $pdL1BreastModels.hidden = availableBreastModels.length === 0;
-    $btnPdL1Compare.hidden = availableBreastModels.length < 2;
-    $btnPdL1Compare.disabled = !currentSlideId || _isViewerRole();
+    for (const { group, button } of pdL1Groups) {
+        const count = [...group.querySelectorAll('input')].filter(input => pdModels?.has(input.value)).length;
+        group.hidden = count === 0;
+        button.hidden = count < 2;
+        button.disabled = !currentSlideId || _isViewerRole();
+    }
 
     _setProjectVsResolutions(resolutions);
     if (_vsMppChoices.length) visibleTabs.add('vs-tab');
@@ -721,7 +723,7 @@ function _applyViewerRoleRestrictions() {
 
     // Disable AI action buttons for viewer role.
     const list_ai_btn_ids = [
-        'btn-detect', 'btn-pd-score', 'btn-pd-l1-compare', 'btn-ihc-her2', 'btn-ihc-erpr',
+        'btn-detect', 'btn-pd-score', 'btn-pd-l1-compare', 'btn-pd-l1-compare-stomach', 'btn-ihc-her2', 'btn-ihc-erpr',
         'btn-ihc-ki67', 'btn-vs-membrane', 'btn-vs-toggle', 'btn-vs-split',
         'btn-visualize', 'btn-heatmap-toggle', 'btn-stil-heatmap-toggle',
         'btn-clear-results', 'btn-save-results', 'btn-load-results',
@@ -2944,7 +2946,7 @@ function _activateMultiViewPane(pane, announce = true) {
     }
     _multiViewFocus.refresh();
     if (announce) setStatus(pane.slide.comparisonVariant
-        ? `Active model: ${PD_L1_BREAST_MODELS.get(pane.slide.comparisonVariant)}`
+        ? `Active model: ${PD_L1_CPS_MODELS.get(pane.slide.comparisonVariant)}`
         : `Active slide: ${currentSlideInfo.filename}`);
 }
 
@@ -3177,7 +3179,7 @@ async function _openMultiView(slides = [], comparison = null) {
     $multiViewGrid.className = `multi-view-grid count-${uniqueSlides.length}`;
     $multiViewGrid.classList.toggle('pdl1-comparison-grid', Boolean(comparison));
     $multiViewTitle.textContent = comparison
-        ? `Breast CPS comparison · ${comparison.info.filename}`
+        ? `${comparison.organ} CPS comparison · ${comparison.info.filename}`
         : `Multi View · ${uniqueSlides.length} slides`;
     $multiViewDescription.textContent = comparison
         ? 'Pan and zoom are linked · Click a model to view its results'
@@ -3196,7 +3198,7 @@ async function _openMultiView(slides = [], comparison = null) {
         pane.focusButton.disabled = true;
         pane.analysis = _emptyAnalysisContext();
         pane.label.textContent = comparison
-            ? `${PD_L1_BREAST_MODELS.get(slide.comparisonVariant)} · Opening`
+            ? `${PD_L1_CPS_MODELS.get(slide.comparisonVariant)} · Opening`
             : `Loading · ${slide.filename}`;
     });
 
@@ -3221,7 +3223,7 @@ async function _openMultiView(slides = [], comparison = null) {
             pane.viewer.loadSlide(info.slide_id, slideInfo);
             _multiViewFocus.refresh();
             pane.label.textContent = comparison
-                ? `${PD_L1_BREAST_MODELS.get(slide.comparisonVariant)} · Ready`
+                ? `${PD_L1_CPS_MODELS.get(slide.comparisonVariant)} · Ready`
                 : `${_sameCaseProjectLabel(slide.path)} · ${slide.filename}`;
             pane.label.title = pane.label.textContent;
             requestAnimationFrame(() => {
@@ -3241,7 +3243,7 @@ async function _openMultiView(slides = [], comparison = null) {
             if (openSeq !== _multiViewOpenSeq) return;
             pane.error.hidden = false;
             pane.error.textContent = `Open failed\n${err?.message || err}`;
-            pane.label.textContent = PD_L1_BREAST_MODELS.get(slide.comparisonVariant) || slide.filename;
+            pane.label.textContent = PD_L1_CPS_MODELS.get(slide.comparisonVariant) || slide.filename;
         }
     }));
     _finishLatestRead('multi-view-open', controller);
@@ -5595,6 +5597,9 @@ const AUTO_AI_TASK_OPTIONS = [
     { model: 'Quanti HE',      variant: 'Breast',  label: 'Quanti HE · Breast' },
     { model: 'Quanti HE',      variant: 'Other',   label: 'Quanti HE · Other' },
     { model: 'Quanti PD-L1',    variant: 'Stomach', label: 'Quanti PD-L1 · Stomach (CPS)' },
+    { model: 'Quanti PD-L1',    variant: 'Stomach_Test_A', label: 'Quanti PD-L1 - Stomach (CPS)_Test A' },
+    { model: 'Quanti PD-L1',    variant: 'Stomach_Test_B', label: 'Quanti PD-L1 - Stomach (CPS)_Test B' },
+    { model: 'Quanti PD-L1',    variant: 'Stomach_Test_C', label: 'Quanti PD-L1 - Stomach (CPS)_Test C' },
     { model: 'Quanti PD-L1',    variant: 'Breast_Test_A', label: 'Quanti PD-L1 - Breast (CPS)_Test A' },
     { model: 'Quanti PD-L1',    variant: 'Breast_Test_B', label: 'Quanti PD-L1 - Breast (CPS)_Test B' },
     { model: 'Quanti PD-L1',    variant: 'Breast_Test_C', label: 'Quanti PD-L1 - Breast (CPS)_Test C' },
@@ -5897,15 +5902,17 @@ $btnVsMembrane?.addEventListener('click', () => startVirtualStain('ihc_membrane'
 
 // Quanti PD-L1 scoring.
 $btnPdScore?.addEventListener('click', startPdScore);
-$btnPdL1Compare?.addEventListener('click', startPdL1Comparison);
+for (const entry of pdL1Groups) {
+    entry.button.addEventListener('click', () => startPdL1Comparison(entry));
+}
 
 function _setPdL1ComparisonStatus(pane, status, detail = '') {
-    const label = PD_L1_BREAST_MODELS.get(pane.slide.comparisonVariant);
+    const label = PD_L1_CPS_MODELS.get(pane.slide.comparisonVariant);
     pane.label.textContent = `${label} · ${status}`;
     pane.label.title = detail ? `${pane.label.textContent}: ${detail.split('\n')[0]}` : pane.label.textContent;
 }
 
-async function startPdL1Comparison() {
+async function startPdL1Comparison({ organ, group, button }) {
     if (_blockViewerAction() || !currentSlideId || !currentSlideInfo) return;
     if (_pdL1ComparisonRun) {
         _pdL1ComparisonRun.abort();
@@ -5915,7 +5922,7 @@ async function startPdL1Comparison() {
         setStatus('Wait for the current PD-L1 detection to finish or stop it before comparing models.');
         return;
     }
-    const models = [...$pdL1BreastModels.querySelectorAll('input[name="pd-tissue-type"]')]
+    const models = [...group.querySelectorAll('input[name="pd-tissue-type"]')]
         .filter(input => !input.disabled && !input.closest('label').hidden)
         .map(input => input.value);
     if (models.length < 2) return;
@@ -5926,13 +5933,13 @@ async function startPdL1Comparison() {
     const annotations = viewer.annotations.filter(a => a.visible && a.type !== 'point' && a.coordinates.length >= 3);
     const roi = annotations.length ? annotations.map(a => a.coordinates)
         : _lastDetectionModel === 'Quanti PD-L1' ? _lastDetectionRoi : null;
-    const comparison = { info: slideInfo, zoom: viewer.zoom, x: viewer.viewCenterX, y: viewer.viewCenterY };
+    const comparison = { organ, info: slideInfo, zoom: viewer.zoom, x: viewer.viewCenterX, y: viewer.viewCenterY };
     const controller = new AbortController();
     const { signal } = controller;
     const opening = _openMultiView(models.map(comparisonVariant => ({ ...slide, comparisonVariant })), comparison);
     _pdL1ComparisonRun = controller;
-    _setButtonRunning($btnPdL1Compare, true);
-    $btnPdL1Compare.setAttribute('aria-label', 'Stop Breast CPS comparison');
+    _setButtonRunning(button, true);
+    button.setAttribute('aria-label', `Stop ${organ} CPS comparison`);
     try {
         const panes = await opening;
         if (signal.aborted || !panes.length) return;
@@ -5943,7 +5950,7 @@ async function startPdL1Comparison() {
             $progressLabel.textContent = 'PD-L1 comparison';
             setProgress(finished.size / panes.length * 100, `${finished.size}/${panes.length} finished`);
         };
-        setStatus('Comparing Breast CPS models on this slide.');
+        setStatus(`Comparing ${organ} CPS models on this slide.`);
         updateProgress();
         const outcomes = await runPdL1Comparison({
             api, models: [...byModel.keys()], slideId, roi, signal, wait: sleep,
@@ -5971,8 +5978,8 @@ async function startPdL1Comparison() {
         if (!signal.aborted) setStatus(`PD-L1 comparison failed: ${error.message}`);
     } finally {
         if (_pdL1ComparisonRun === controller) _pdL1ComparisonRun = null;
-        _setButtonRunning($btnPdL1Compare, false);
-        $btnPdL1Compare.setAttribute('aria-label', 'Compare Breast CPS models in Multi View');
+        _setButtonRunning(button, false);
+        button.setAttribute('aria-label', `Compare ${organ} CPS models in Multi View`);
     }
 }
 

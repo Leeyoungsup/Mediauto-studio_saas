@@ -611,7 +611,7 @@ function _renderStilAnalysis(score) {
 
 // ── CPS / TPS Analysis text (PD-L1 text) ──
 function usesCps(tissue) {
-    return tissue === 'Stomach' || /^Breast_Test_[ABC]$/.test(tissue);
+    return tissue === 'Stomach' || /^(?:Stomach|Breast)_Test_[ABC]$/.test(tissue);
 }
 
 function _renderPdScoreAnalysis(countsByClass) {

@@ -14,7 +14,7 @@
         })();
     </script>
     <link rel="stylesheet" href="css/shared-header.css?v=20260901-01">
-    <link rel="stylesheet" href="css/style.css?v=20261217-breast-cps-group">
+    <link rel="stylesheet" href="css/style.css?v=20261229-stomach-cps">
 </head>
 <body>
     <!-- ═══ text ═══ -->
@@ -471,8 +471,17 @@
                     <div class="sub-group">
                         <div class="sub-header">Tissue Type</div>
                         <label class="radio-item"><input type="radio" name="pd-tissue-type" value="Stomach" checked> Stomach (CPS)</label>
-                        <div id="pd-l1-breast-models" class="pd-l1-breast-models" role="group" aria-labelledby="pd-l1-breast-label" hidden>
-                            <div class="pd-l1-breast-header">
+                        <div id="pd-l1-stomach-models" class="pd-l1-cps-models" role="group" aria-labelledby="pd-l1-stomach-label" hidden>
+                            <div class="pd-l1-cps-header">
+                                <span id="pd-l1-stomach-label">Stomach (CPS) V5</span>
+                                <button id="btn-pd-l1-compare-stomach" class="small-btn" type="button" aria-label="Compare Stomach CPS models in Multi View" hidden disabled>Multi View</button>
+                            </div>
+                            <label class="radio-item"><input type="radio" name="pd-tissue-type" value="Stomach_Test_A"> Test A</label>
+                            <label class="radio-item"><input type="radio" name="pd-tissue-type" value="Stomach_Test_B"> Test B</label>
+                            <label class="radio-item"><input type="radio" name="pd-tissue-type" value="Stomach_Test_C"> Test C</label>
+                        </div>
+                        <div id="pd-l1-breast-models" class="pd-l1-cps-models" role="group" aria-labelledby="pd-l1-breast-label" hidden>
+                            <div class="pd-l1-cps-header">
                                 <span id="pd-l1-breast-label">Breast (CPS)</span>
                                 <button id="btn-pd-l1-compare" class="small-btn" type="button" aria-label="Compare Breast CPS models in Multi View" hidden disabled>Multi View</button>
                             </div>
@@ -747,6 +756,6 @@
     </div>
 
     <script src="js/shared-header.js?v=20260901-01"></script>
-    <script type="module" src="js/app.js?v=20261221-multi-view-resize"></script>
+    <script type="module" src="js/app.js?v=20261229-stomach-cps"></script>
 </body>
 </html>

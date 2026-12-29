@@ -2613,12 +2613,12 @@ body.annotation-page .project-gate-row {
     padding: 3px 0; font-size: 12px; color: var(--text); cursor: pointer;
 }
 .radio-item input[type="radio"] { accent-color: var(--accent); }
-.pd-l1-breast-models {
+.pd-l1-cps-models {
     margin: 4px 0;
     padding: 4px 0 2px 9px;
     border-left: 2px solid var(--accent-soft);
 }
-.pd-l1-breast-header {
+.pd-l1-cps-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -2628,7 +2628,7 @@ body.annotation-page .project-gate-row {
     font-size: 11px;
     font-weight: 700;
 }
-.pd-l1-breast-header .small-btn {
+.pd-l1-cps-header .small-btn {
     flex: 0 0 auto;
     padding: 3px 7px;
     font-size: 10px;

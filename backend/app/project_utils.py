@@ -47,13 +47,14 @@ ANNOTATION_AI_OPTIONS = [
     },
     *[
         {
-            "key": f"quanti_pd_l1_breast_test_{test.lower()}",
-            "label": f"Quanti PD-L1 - Breast (CPS)_Test {test}",
+            "key": f"quanti_pd_l1_{organ.lower()}_test_{test.lower()}",
+            "label": f"Quanti PD-L1 - {organ} (CPS)_Test {test}",
             "group": "inherited",
             "base_model": "Quanti PD-L1",
-            "variant": f"Breast_Test_{test}",
+            "variant": f"{organ}_Test_{test}",
             "inherit_classes": True,
         }
+        for organ in ("Stomach", "Breast")
         for test in "ABC"
     ],
     {

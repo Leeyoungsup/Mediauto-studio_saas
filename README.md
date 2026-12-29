@@ -156,15 +156,20 @@ PyQt5 기반 데스크톱 앱(MeDICus Studio)의 코어 로직을 FastAPI 백엔
 
 모델 파일이 담긴 디렉터리, ZIP, TAR 또는 TAR.GZ 경로를 `MEDIAUTO_MODEL_SOURCE`로 지정할 수 있다. 번들 내부의 파일명은 [model_manifest.json](backend/model_manifest.json)과 일치해야 한다.
 
-Quanti PD-L1 - Breast (CPS) 테스트는 V5 전용이다. 사용할 모델 파일을 기존 모델 폴더(`MODEL_DIR`, 기본값 `backend/model`)에 추가한다. 기존 모델만 사용하는 설치에서는 생략할 수 있다.
+Quanti PD-L1의 위암 및 유방암 CPS 테스트는 V5 전용이다. 사용할 모델 파일을 기존 모델 폴더(`MODEL_DIR`, 기본값 `backend/model`)에 추가한다. 기존 모델만 사용하는 설치에서는 생략할 수 있다.
 
 | 선택 항목 | 가중치 출처 | 파일명 |
 | --- | --- | --- |
+| Stomach (CPS)_Test A | AI | `PDL1_ST_CPS_Test_A_V5.pt` |
+| Stomach (CPS)_Test B | AI_manual | `PDL1_ST_CPS_Test_B_V5.pt` |
+| Stomach (CPS)_Test C | Manual | `PDL1_ST_CPS_Test_C_V5.pt` |
 | Breast (CPS)_Test A | AI | `PDL1_BR_CPS_Test_A_V5.pt` |
 | Breast (CPS)_Test B | AI2 | `PDL1_BR_CPS_Test_B_V5.pt` |
 | Breast (CPS)_Test C | Manual | `PDL1_BR_CPS_Test_C_V5.pt` |
 
-모델 로딩 시 V5 버전과 출처, 클래스 순서를 검사한다. 세 항목은 Quanti PD-L1의 패치 처리, NMS, 중복 제거, CPS 계산을 공유하며 결과 캐시는 각각 저장한다.
+기존 Stomach (CPS)는 계속 `PDL1_ST_CPS_detection.pt`를 사용한다. 위암 V5는 현재 Test C만 설치용 체크섬이 등록되어 있다. Test A와 B는 학습 후 각 파일의 SHA-256을 host와 native의 `model-checksums.json`에 등록하고 배포한다. 프로젝트에는 가중치를 설치한 항목만 활성화한다. 같은 장기의 테스트 모델을 두 개 이상 활성화하면 Multi View에서 비교할 수 있다.
+
+모델 로딩 시 장기, V5 버전, 출처와 클래스 순서를 검사한다. 각 항목은 Quanti PD-L1의 패치 처리, NMS, 중복 제거, CPS 계산을 공유하며 결과 캐시는 각각 저장한다.
 
 Linux:
 

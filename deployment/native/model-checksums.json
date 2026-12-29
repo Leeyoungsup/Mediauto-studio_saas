@@ -18,6 +18,15 @@
     "num_classes": 5
   },
   {
+    "filename": "PDL1_ST_CPS_Test_C_V5.pt",
+    "sha256": "ed29305ea2ebca69438fae4f7d8f13a55489ed1820519a55781faae6877a8f2b",
+    "architecture": "BreastDetector",
+    "version": "V5",
+    "source": "Manual",
+    "num_classes": 5,
+    "required": false
+  },
+  {
     "filename": "PDL1_BR_CPS_Test_A_V5.pt",
     "sha256": "6f2b6cac49e41a162d4bfead9f69089b0610e081a616e801be673e91823bce56",
     "architecture": "BreastDetector",
