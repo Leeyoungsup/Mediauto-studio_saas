@@ -1,4 +1,4 @@
-import { TileViewer } from './tile-viewer.js?v=20260914-02';
+import { TileViewer } from './tile-viewer.js?v=20261229-other';
 import { VIEWER_CAPABILITIES, applyViewerCapabilities } from './viewer-capabilities.js?v=20260526-01';
 
 export class AiViewer extends TileViewer {

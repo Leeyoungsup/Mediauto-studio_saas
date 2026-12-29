@@ -14,7 +14,7 @@ import { runPdL1Comparison } from './pd-l1-comparison.js';
 
 import { api } from './api.js?v=20261229-heatmaps';
 import { syncPrecisePanel } from './precise-panel.js?v=20261229-classes';
-import { AiViewer } from './ai-viewer.js?v=20261229-heatmaps';
+import { AiViewer } from './ai-viewer.js?v=20261229-other';
 import { showVisualization } from './visualization.js?v=20261229-stomach-cps';
 import { $, createFolderIcon, esc as _esc, normalizeUserRole as _normalizeUserRole } from './common-utils.js?v=20261204-folder-icon';
 
@@ -3889,6 +3889,29 @@ function buildResultList(result) {
 
     totalItem.append(totalCb, totalName, totalCount);
     $resultList.appendChild(totalItem);
+
+    if (_lastDetectionModel === 'Quanti IHC' && _lastDetectionTissue === 'ER_PR' && resultViewer.hiddenDetectionCells.length) {
+        const row = document.createElement('label');
+        row.className = 'result-item';
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.checked = !!resultViewer.reviewOther;
+        const dot = document.createElement('span');
+        dot.className = 'class-dot';
+        dot.style.backgroundColor = '#64748b';
+        const hint = document.createElement('div');
+        hint.style.cssText = 'padding:0 8px 6px;font-size:11px;color:var(--text-dim);line-height:1.5';
+        hint.textContent = 'Gray rings use the 0+ confidence threshold. Excluded from Allred until reclassified.'
+            + (_canEditAiDetections() ? ' Hold Alt and drag with the right mouse button to select Other cells.' : '');
+        hint.hidden = !checkbox.checked;
+        checkbox.addEventListener('change', () => {
+            hint.hidden = !checkbox.checked;
+            resultViewer.reviewOther = checkbox.checked;
+            resultViewer.requestRender();
+        });
+        row.append(checkbox, dot, 'Review Other');
+        $resultList.append(row, hint);
+    }
 
     for (const [idStr, name] of Object.entries(result.class_names)) {
         const id = parseInt(idStr);

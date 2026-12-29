@@ -666,6 +666,10 @@ Other 또는 Non-Tumor로 분류된 셀은 기본적으로 숨겨지며 점수�
 
 #### ER/PR
 
+AI 뷰어의 Detection Results에서 **Review Other**를 켜면 점수에서 제외된 세포가 회색 원으로 표시됩니다. 원본 추론 결과와 Allred 점수는 그대로 유지됩니다. 표시와 선택에는 0+ Confidence 기준을 사용합니다. 축소된 화면에서는 확대 안내가 나옵니다.
+
+편집 권한이 있으면 **Alt를 누른 채 마우스 오른쪽 버튼으로 드래그**해 확인한 세포만 둘러싸고, 분류 메뉴에서 해당 등급을 선택하세요. 분류를 바꾸면 점수가 다시 계산됩니다. 저장 전 Ctrl+Z로 취소할 수 있습니다.
+
 ![ER 또는 PR 분석 결과와 Allred 점수를 표시한 화면](../figure/manual-redacted/06-ai-analysis/10-quanti-ihc-erpr-results.png)
 
 *그림 29. Quanti IHC ER·PR 분석 결과*

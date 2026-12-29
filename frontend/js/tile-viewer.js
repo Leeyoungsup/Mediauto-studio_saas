@@ -2219,6 +2219,7 @@ export class TileViewer {
     }
 
     setHiddenDetectionResults(cells, roiPolygons = null) {
+        this.reviewOther = false;
         let filtered = cells || [];
 
         if (roiPolygons && roiPolygons.length > 0) {
@@ -2442,18 +2443,14 @@ export class TileViewer {
             if (y > yMax) yMax = y;
         }
 
-        let candidates;
-        if (this._hiddenSpatialGrid) {
-            const cellsInBox = this._hiddenSpatialGrid.query(xMin, yMin, xMax, yMax);
-            candidates = cellsInBox.map(c => ({ cell: c, index: this.hiddenDetectionCells.indexOf(c) }));
-        } else {
-            candidates = this.hiddenDetectionCells.map((c, i) => ({ cell: c, index: i }));
-        }
-
+        // A slide may have over a million excluded cells. Keep original indices
+        // in one pass instead of calling indexOf for every candidate.
         const list_result = [];
-        const thresh = this.defaultConfidence ?? 0.01;
-        for (const { cell, index } of candidates) {
-            if (index < 0) continue;
+        if (this.reviewOther && !this._otherReviewBounds()) return list_result;
+        const thresh = this._hiddenCellThreshold();
+        for (let index = 0; index < this.hiddenDetectionCells.length; index++) {
+            const cell = this.hiddenDetectionCells[index];
+            if (cell.x < xMin || cell.x > xMax || cell.y < yMin || cell.y > yMax) continue;
             if ((cell.confidence ?? 1.0) < thresh) continue;
             if (this._pointInPolygon(cell.x, cell.y, poly)) list_result.push(index);
         }
@@ -3056,9 +3053,50 @@ export class TileViewer {
         octx.drawImage(canvas, cx, cy, cw, ch);
     }
 
+    _hiddenCellThreshold() {
+        // ER/PR review follows the destination grade so promoted cells stay visible.
+        return (this.reviewOther ? this.classConfidence[0] : undefined) ?? this.defaultConfidence ?? 0.01;
+    }
+
+    _otherReviewBounds() {
+        if (!this._hiddenSpatialGrid || this.getEffectiveMpp() > 5) return null;
+        const w = this._viewW / (2 * this.zoom);
+        const h = this._viewH / (2 * this.zoom);
+        const bounds = [this.viewCenterX - w, this.viewCenterY - h, this.viewCenterX + w, this.viewCenterY + h];
+        const limit = this.maxIndividualDetectionCells || 50000;
+        return this._hiddenSpatialGrid.count(...bounds, limit) > limit ? null : bounds;
+    }
+
+    _renderOtherReview(ctx) {
+        const bounds = this._otherReviewBounds();
+        ctx.save();
+        if (!bounds) {
+            ctx.fillStyle = '#263449';
+            ctx.fillRect(12, 48, 190, 26);
+            ctx.fillStyle = 'white';
+            ctx.font = '13px sans-serif';
+            ctx.fillText('Zoom in to review Other', 22, 66);
+        } else {
+            const threshold = this._hiddenCellThreshold();
+            const radius = Math.max(2, 6 * this.zoom);
+            ctx.strokeStyle = '#64748b';
+            ctx.lineWidth = 1.25;
+            ctx.beginPath();
+            this._hiddenSpatialGrid.forEach(...bounds, cell => {
+                if ((cell.confidence ?? 1) < threshold) return;
+                const [x, y] = this.sceneToCanvas(cell.x, cell.y);
+                ctx.moveTo(x + radius, y);
+                ctx.arc(x, y, radius, 0, Math.PI * 2);
+            });
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
+
     _renderDetectionOverlay() {
         const octx = this.overlayCtx;
-        if (!this.detectionCells.length && !this._highlightedCellIdxSet && !this._highlightedHiddenCellIdxSet &&
+        if (this.reviewOther && this.hiddenDetectionCells.length) this._renderOtherReview(octx);
+        if (!this.reviewOther && !this.detectionCells.length && !this._highlightedCellIdxSet && !this._highlightedHiddenCellIdxSet &&
                 !(this._lassoActive && this._cellAnnotationEditModeActive())) return;
 
         if (this.detectionCells.length) {
