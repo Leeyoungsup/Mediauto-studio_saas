@@ -7,7 +7,7 @@
     <link rel="icon" href="assets/app_icon.ico">
     <link rel="stylesheet" href="css/shared-header.css?v=20261229-projects">
     <link rel="stylesheet" href="css/home.css?v=20261229-products-nav">
-    <link rel="stylesheet" href="css/review-home.css?v=20261229-readability">
+    <link rel="stylesheet" href="css/review-home.css?v=20261229-dissolve">
     <link rel="stylesheet" href="css/model-guide.css?v=20261229-readability">
 </head>
 <body class="home-dashboard">
@@ -16,7 +16,10 @@
         <section class="review-showcase" aria-label="Choose a product to review">
             <div class="review-tabs">
                 <div id="review-categories" role="group" aria-label="Product category"></div>
-                <a href="/project" class="section-link">All products →</a>
+                <div class="review-tools">
+                    <button type="button" id="review-playback" aria-controls="review-feature" hidden>Pause</button>
+                    <a href="/project" class="section-link">All products →</a>
+                </div>
             </div>
             <div id="review-products" role="group" aria-label="AI products"></div>
             <select id="review-picker" aria-label="Select AI product"></select>
@@ -67,6 +70,6 @@
     </footer>
 
     <script src="js/shared-header.js?v=20261229-products-nav"></script>
-    <script type="module" src="js/home.js?v=20261229-pdl1-group"></script>
+    <script type="module" src="js/home.js?v=20261229-idle"></script>
 </body>
 </html>

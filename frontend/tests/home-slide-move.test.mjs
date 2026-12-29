@@ -12,7 +12,7 @@ test('moving slides refreshes the project list and Home inventory on returning H
     let projectRequests = 0;
     function element() {
         return {
-            children: [], style: {},
+            children: [], style: {}, dataset: {}, setAttribute() {},
             set innerHTML(html) { this.children.length = 0; },
             appendChild(child) { this.children.push(child); },
             addEventListener(type, fn) { this[type] = fn; },
@@ -28,7 +28,7 @@ test('moving slides refreshes the project list and Home inventory on returning H
         return nodes.get(id);
     }
     const fixture = {
-        document: { getElementById: byId, createElement: element, querySelectorAll: () => [] },
+        document: { hidden: true, addEventListener() {}, getElementById: byId, createElement: element, querySelectorAll: () => [] },
         window: {
             MediautoHeader: { render() {} },
             addEventListener: (name, fn) => listeners.set(name, fn),

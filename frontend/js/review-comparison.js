@@ -37,9 +37,13 @@ async function readImage(pair, side, signal) {
     }
 }
 
+export function readComparison(key, view, signal) {
+    return Promise.all(['before', 'after'].map(side => readImage(key + '-' + view, side, signal)));
+}
+
 let currentRequest;
 
-export function mountComparison(root, card, path) {
+export function mountComparison(root, card, path, overview) {
     currentRequest?.abort();
     const sample = exampleFor(card, path);
     if (!sample || !root?.isConnected) return;
@@ -81,7 +85,7 @@ export function mountComparison(root, card, path) {
     range.addEventListener('input', () => split(range.value));
     reset.addEventListener('click', () => split(50));
 
-    async function show(view) {
+    async function show(view, prepared) {
         currentRequest?.abort();
         currentRequest = new AbortController();
         const { signal } = currentRequest;
@@ -92,8 +96,7 @@ export function mountComparison(root, card, path) {
         displayLegend(legend, []);
         split(50);
         try {
-            const pair = key + '-' + view;
-            const images = await Promise.all(['before', 'after'].map(side => readImage(pair, side, signal)));
+            const images = prepared || await readComparison(key, view, signal);
             if (signal.aborted) return;
             layers.replaceChildren(...images.map(image => image.img));
             displayLegend(legend, images[1].legend);
@@ -113,5 +116,5 @@ export function mountComparison(root, card, path) {
         }
     }
     buttons.forEach(button => button.addEventListener('click', () => show(button.dataset.view)));
-    show('context');
+    show('context', overview);
 }

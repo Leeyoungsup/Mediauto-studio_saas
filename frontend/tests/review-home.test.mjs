@@ -5,7 +5,7 @@ test('home restores the product and collection and keeps slide identifiers out o
     const nodes = new Map();
     function byId(id) {
         if (!nodes.has(id)) nodes.set(id, {
-            value: '',
+            value: '', dataset: {}, setAttribute() {},
             addEventListener(type, fn) { this[type] = fn; },
             querySelectorAll: () => [],
             querySelector: () => ({ isConnected: false }),
@@ -17,7 +17,7 @@ test('home restores the product and collection and keeps slide identifiers out o
     let copied = '';
     const submissions = [];
     const globals = {
-        document: { getElementById: byId },
+        document: { getElementById: byId, hidden: true, addEventListener() {} },
         localStorage: { getItem: () => 'test' },
         sessionStorage: {
             getItem: () => JSON.stringify({ ...selection, product: 'Quanti Breast PDL1' }),
@@ -83,4 +83,77 @@ test('each collection and model uses its own slide snapshot', async () => {
     assert.equal(exampleFor({ shared: true }, 'IHC(ER,PR)')[0], 'vs-er-pr');
     assert.equal(exampleFor({ shared: true }, 'IHC(KI-67)')[0], 'vs-ki67');
     assert.equal(exampleFor({}, 'new-project'), null);
+});
+
+test('Home cycles through marker overviews, skips missing previews and pauses for interaction', async t => {
+    const nodes = new Map();
+    function byId(id) {
+        if (!nodes.has(id)) nodes.set(id, {
+            dataset: {}, setAttribute() {}, animate() {},
+            addEventListener(type, fn) { this[type] = fn; },
+            querySelectorAll: () => [], querySelector: () => null,
+        });
+        return nodes.get(id);
+    }
+    const requests = [];
+    let advance, delay, timerId = 0;
+    const events = {};
+    const globals = {
+        document: { getElementById: byId, addEventListener(type, fn) { events[type] = fn; } },
+        localStorage: { getItem: () => "test" },
+        setTimeout(fn, ms) { delay = ms; advance = fn; return ++timerId; },
+        clearTimeout() { advance = null; },
+        Image: class { naturalWidth = 1600; naturalHeight = 1000; async decode() {} },
+        fetch: async path => {
+            requests.push(path);
+            return new Response('', { status: path.includes('pd-breast') ? 404 : 200 });
+        },
+    };
+    for (const [key, value] of Object.entries(globals)) {
+        const original = Object.getOwnPropertyDescriptor(globalThis, key);
+        Object.defineProperty(globalThis, key, { configurable: true, value });
+        t.after(() => original ? Object.defineProperty(globalThis, key, original) : delete globalThis[key]);
+    }
+    const { showReviewProducts } = await import('../js/review-home.js?playback-test');
+    showReviewProducts(['IHC(KI-67)', 'IHC(ER,PR)', 'IHC(HER2)', 'IHC(PD-L1)', 'pd-l1_br_mssfc5z7']
+        .map(path => ({ path })));
+    const feature = byId('review-feature');
+    assert.match(feature.innerHTML, /HER2 · Membrane/);
+    for (const expected of [/Allred score/, /Labeling index/, /Quanti PD-L1/, /HER2 · Membrane/]) {
+        await advance();
+        assert.match(feature.innerHTML, expected);
+    }
+    assert.equal(requests.length, 10);
+    assert.ok(requests.every(url => url.includes('-context/')));
+    const playback = byId('review-playback');
+    assert.equal(delay, 7000);
+    playback.click();
+    assert.equal(playback.textContent, 'Play');
+    assert.equal(delay, 10000);
+    const pausedTimer = timerId;
+    events.pointermove();
+    assert.ok(timerId > pausedTimer);
+    events.pointerdown();
+    feature.pointerdown();
+    assert.equal(advance, null);
+    events.pointerup();
+    assert.equal(delay, 10000);
+    document.hidden = true;
+    events.visibilitychange();
+    assert.equal(advance, null);
+    document.hidden = false;
+    events.visibilitychange();
+    assert.equal(delay, 10000);
+    await advance();
+    assert.match(feature.innerHTML, /Allred score/);
+    assert.equal(playback.textContent, 'Pause');
+    assert.equal(delay, 7000);
+    feature.input();
+    assert.equal(delay, 10000);
+    playback.click();
+    assert.equal(delay, 7000);
+    assert.equal(typeof advance, 'function');
+    showReviewProducts([{ path: 'IHC(HER2)' }]);
+    assert.equal(advance, null);
+    assert.equal(byId('review-playback').hidden, true);
 });

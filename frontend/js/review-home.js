@@ -1,7 +1,7 @@
 import { authFetch } from './project-session.js?v=20261229-pdl1-group';
 import { modelGuide } from './model-guide.js?v=20261229-scores';
 import { categories, reviewCatalog, collectionUrl } from './product-data.js?v=20261229-pdl1-group';
-import { mountComparison } from './review-comparison.js?v=20261229-pdl1-group';
+import { mountComparison, exampleFor, readComparison } from './review-comparison.js?v=20261229-play';
 import { esc } from './common-utils.js?v=20261204-folder-icon';
 
 const byId = id => document.getElementById(id);
@@ -20,10 +20,153 @@ const selectionKey = 'home-review-selection';
 let selection = {};
 try { selection = JSON.parse(sessionStorage.getItem(selectionKey)) || {}; } catch { /* Storage unavailable */ }
 
-function selectDataset(card, index) {
+const playback = byId('review-playback');
+const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+let playing = !reducedMotion?.matches;
+let playlist = [];
+let position = -1;
+let resumeOnIdle = false;
+let pointerHeld = false;
+let timer;
+let pending;
+
+function updatePlaybackControls() {
+    playback.hidden = playlist.length < 2 || position < 0;
+    playback.textContent = playing ? 'Pause' : 'Play';
+    playback.setAttribute('aria-label', playing ? 'Pause slideshow' : 'Play slideshow');
+    playback.dataset.playing = String(playing);
+    feature.setAttribute('aria-live', playing && !playback.hidden ? 'off' : 'polite');
+    playback.title = !playing && resumeOnIdle ? 'Resumes after 10 seconds of inactivity' : '';
+}
+
+function resetIdleTimer() {
+    if (playing || !resumeOnIdle) return;
+    clearTimeout(timer);
+    if (pointerHeld || playback.hidden || document.hidden || dialog.open) return;
+    timer = setTimeout(() => {
+        // Advance immediately, without adding a second seven-second wait.
+        playing = true;
+        resumeOnIdle = false;
+        updatePlaybackControls();
+        return advance();
+    }, 10000);
+}
+
+function schedule() {
+    clearTimeout(timer);
+    pending?.abort();
+    updatePlaybackControls();
+    if (playing && !playback.hidden && !document.hidden && !dialog.open) {
+        timer = setTimeout(advance, 7000);
+    } else {
+        resetIdleTimer();
+    }
+}
+
+// Keep the controls and unchanged product copy steady when only the marker changes.
+function transitionText(productChanged) {
+    return feature.querySelectorAll(productChanged
+        ? '.review-copy, .compare-bar strong, .compare-legend'
+        : '.model-guide, .review-start, .compare-bar strong, .compare-legend');
+}
+
+async function transitionTo(next, images, signal) {
+    const productChanged = next.card.title !== selection.product;
+    const previous = feature.querySelector('.compare-layers');
+    if (!previous || reducedMotion?.matches) {
+        showCategory(next.card.category, { ...next, images });
+        return;
+    }
+
+    const outgoing = Array.from(transitionText(productChanged), node =>
+        node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: 'ease-in', fill: 'forwards' }));
+    signal.addEventListener('abort', () => outgoing.forEach(animation => animation.cancel()), { once: true });
+    await Promise.allSettled(outgoing.map(animation => animation.finished));
+    if (signal.aborted) return;
+
+    showCategory(next.card.category, { ...next, images });
+    // Fade the old, already decoded pair over the new one without dimming the slide
+    // or scaling tissue. The split handle and labels stay above both layers.
+    const layers = feature.querySelector('.compare-layers');
+    previous.className = 'compare-previous';
+    previous.setAttribute('aria-hidden', 'true');
+    layers.after(previous);
+    const fade = previous.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: 1150, easing: 'cubic-bezier(.4, 0, .2, 1)', fill: 'forwards',
+    });
+    const remove = () => previous.remove();
+    fade.finished.then(remove, remove);
+    for (const node of transitionText(productChanged)) {
+        node.animate([{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }],
+            { duration: 900, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+    }
+}
+
+async function advance() {
+    // Keep the current pair visible until both images in the next pair have decoded.
+    pending = new AbortController();
+    const { signal } = pending;
+    for (let step = 1; step < playlist.length; step++) {
+        const next = playlist[(position + step) % playlist.length];
+        let images;
+        try {
+            images = await readComparison(next.key, 'context', signal);
+        } catch {
+            if (signal.aborted) return;
+            continue;
+        }
+        if (signal.aborted) return;
+        await transitionTo(next, images, signal);
+        return;
+    }
+    pause(false);
+}
+
+function pause(temporary = true) {
+    feature.querySelector('.compare-previous')?.remove();
+    playing = false;
+    resumeOnIdle = temporary && !reducedMotion?.matches;
+    schedule();
+}
+
+playback.addEventListener('click', () => {
+    if (playing) return pause();
+    playing = true;
+    resumeOnIdle = false;
+    const detail = feature.querySelector('[data-view="detail"][aria-pressed="true"]');
+    if (detail) feature.querySelector('[data-view="context"]').click();
+    schedule();
+});
+feature.addEventListener('pointerdown', () => pause());
+feature.addEventListener('focusin', () => pause());
+feature.addEventListener('input', () => pause());
+document.addEventListener('pointerdown', () => {
+    pointerHeld = true;
+    resetIdleTimer();
+}, true);
+for (const type of ['pointerup', 'pointercancel']) {
+    document.addEventListener(type, () => {
+        pointerHeld = false;
+        resetIdleTimer();
+    }, true);
+}
+for (const type of ['pointermove', 'keydown', 'wheel', 'scroll']) {
+    document.addEventListener(type, resetIdleTimer, { passive: true, capture: true });
+}
+dialog.addEventListener('close', schedule);
+document.addEventListener('visibilitychange', () => {
+    pointerHeld = false;
+    schedule();
+});
+reducedMotion?.addEventListener('change', event => { if (event.matches) pause(); });
+
+function selectDataset(card, index, images) {
     const { path, project } = card.datasets[index];
     selection = { product: card.title, path };
-    try { sessionStorage.setItem(selectionKey, JSON.stringify(selection)); } catch { /* Optional */ }
+    position = playlist.findIndex(item => item.card === card && item.index === index);
+    if (!images) {
+        try { sessionStorage.setItem(selectionKey, JSON.stringify(selection)); } catch { /* Optional */ }
+    }
     const count = Number(project.slide_count || 0);
     const choices = card.datasets.map((dataset, i) =>
         `<button data-choice="${i}" aria-pressed="${i === index}">${esc(dataset.label || 'Slides')}</button>`).join('');
@@ -39,7 +182,8 @@ function selectDataset(card, index) {
         <div class="review-start">${action}</div>
     </div>
     <div class="comparison">No comparison available for this project.</div>`;
-    mountComparison(feature.querySelector('.comparison'), card, path);
+    mountComparison(feature.querySelector('.comparison'), card, path, images);
+    schedule();
     feature.querySelectorAll('[data-choice]').forEach(button => {
         button.addEventListener('click', () => {
             selectDataset(card, Number(button.dataset.choice));
@@ -48,13 +192,13 @@ function selectDataset(card, index) {
     });
 }
 
-function selectProduct(index, dataset = 0) {
+function selectProduct(index, dataset = 0, images) {
     tabs.querySelectorAll('button').forEach((button, i) => button.setAttribute('aria-pressed', i === index));
     picker.selectedIndex = index;
-    selectDataset(cards[index], dataset);
+    selectDataset(cards[index], dataset, images);
 }
 
-function showCategory(category) {
+function showCategory(category, next) {
     groups.querySelectorAll('button').forEach(btn => btn.setAttribute('aria-pressed', btn.textContent === category));
     cards = catalog.filter(card => card.category === category);
     tabs.hidden = picker.hidden = cards.length < 2;
@@ -65,17 +209,23 @@ function showCategory(category) {
         button.addEventListener('click', () => selectProduct(index));
     });
     if (!cards.length) {
+        position = -1;
+        schedule();
         feature.textContent = 'No products are registered in ' + category + ' yet.';
         return;
     }
+    if (next) return selectProduct(cards.indexOf(next.card), next.index, next.images);
     const saved = cards.findIndex(card => card.title === selection.product);
-    const index = saved >= 0 ? saved : Math.max(0, cards.findIndex(card => card.family === 'Quanti HE'));
+    const index = Math.max(0, saved);
     const dataset = cards[index].datasets.findIndex(item => item.path === selection.path);
     selectProduct(index, Math.max(0, dataset));
 }
 
 export function showReviewProducts(projects) {
     catalog = reviewCatalog(projects);
+    playlist = catalog.flatMap(card => card.datasets.map(({ path }, index) => ({
+        card, index, key: exampleFor(card, path)?.[0],
+    }))).filter(item => item.key);
     if (['Quanti Breast PDL1', 'Quanti Stomach PDL1'].includes(selection.product)) {
         selection.product = 'Quanti PD-L1';
     }
@@ -92,6 +242,7 @@ byId('open-feedback').addEventListener('click', () => {
     }
     status.textContent = '';
     dialog.showModal();
+    schedule();
 });
 byId('close-feedback').addEventListener('click', () => dialog.close());
 
