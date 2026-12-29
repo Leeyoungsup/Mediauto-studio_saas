@@ -6,64 +6,65 @@
     <title>MeDIAuto AI — Home</title>
     <link rel="icon" href="assets/app_icon.ico">
     <link rel="stylesheet" href="css/shared-header.css?v=20261229-projects">
-    <link rel="stylesheet" href="css/home.css?v=20261229-projects">
+    <link rel="stylesheet" href="css/home.css?v=20261229-products-nav">
+    <link rel="stylesheet" href="css/review-home.css?v=20261229-review">
 </head>
 <body class="home-dashboard">
     <div id="shared-header-root"></div>
     <main class="home-main">
-        <section class="home-section">
-            <div class="section-header">
-                <h2 class="section-title">AI Products</h2>
-                <a class="section-link" href="/project">Explore products</a>
+        <header class="review-heading">
+            <div>
+                <h1>AI review workspace</h1>
+                <p>Choose a product, check its results against the slide and share your feedback.</p>
             </div>
-            <div class="project-dashboard-charts" id="project-dashboard-charts">
-                <div class="project-chart-empty">Loading project charts...</div>
+            <div class="review-actions">
+                <button type="button" id="quick-upload" hidden>Upload slide</button>
+                <button type="button" id="open-feedback" class="review-primary">Share feedback</button>
             </div>
+        </header>
+        <section class="review-showcase" aria-label="Choose a product to review">
+            <div class="review-tabs">
+                <div id="review-products" role="group" aria-label="AI products"></div>
+                <select id="review-picker" aria-label="Select AI product"></select>
+                <a href="/project" class="section-link">All products →</a>
+            </div>
+            <div id="review-feature" aria-live="polite">Loading products…</div>
         </section>
-
-        <section class="home-section">
-            <h2 class="section-title">Quick Actions</h2>
-            <div class="quick-actions">
-                <a href="/ai" class="quick-card">
-                    <div class="quick-icon">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>
-                    </div>
-                    <span class="quick-label">Open AI Viewer</span>
-                    <span class="quick-desc">Review model results</span>
-                </a>
-                <a href="#" class="quick-card" id="quick-upload" onclick="event.preventDefault(); window.open('/upload?path=', 'upload_popup', 'width=560,height=640,resizable=yes,scrollbars=yes');">
-                    <div class="quick-icon">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                    </div>
-                    <span class="quick-label">Upload Slide</span>
-                    <span class="quick-desc">Upload WSI files</span>
-                </a>
-                <a href="/profile" class="quick-card" id="quick-profile">
-                    <div class="quick-icon">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/></svg>
-                    </div>
-                    <span class="quick-label">My Profile</span>
-                    <span class="quick-desc">Edit account information</span>
-                </a>
-                <a href="/admin" class="quick-card" id="quick-admin">
-                    <div class="quick-icon">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
-                    </div>
-                    <span class="quick-label">Admin Panel</span>
-                    <span class="quick-desc">User & system management</span>
-                </a>
-            </div>
-        </section>
-        <section class="home-section">
+        <section class="recent-section">
             <div class="section-header">
-                <h2 class="section-title">Recent Slides</h2>
-                <a href="/ai" class="section-link">View All</a>
+                <h2 class="section-title">Recently opened</h2>
+                <button id="recent-toggle" aria-expanded="false" aria-controls="recent-grid" class="section-link" hidden>Show all</button>
             </div>
             <div class="recent-grid" id="recent-grid">
-                <div class="recent-empty">Loading...</div>
+                <div class="recent-empty">Loading slides…</div>
             </div>
         </section>
-
+        <details class="home-section review-stats">
+            <summary>Slide counts by project and hospital</summary>
+            <div class="project-dashboard-charts" id="project-dashboard-charts">
+                <div class="project-chart-empty">Loading project charts…</div>
+            </div>
+        </details>
+        <dialog id="feedback-dialog" aria-labelledby="feedback-title">
+            <form id="feedback-form">
+                <div class="section-header">
+                    <h2 id="feedback-title">Share feedback</h2>
+                    <button type="button" id="close-feedback" aria-label="Close">×</button>
+                </div>
+                <label>Product<select id="feedback-product"><option>Platform</option></select></label>
+                <label>Topic<select id="feedback-topic"><option>AI results</option><option>Usability</option><option>Technical issue</option><option>Suggestion</option></select></label>
+                <label>What did you notice?
+                    <textarea id="feedback-note" rows="5" maxlength="1000" required placeholder="What did you try? What did you expect, and what happened? Include the model and confidence setting if relevant."></textarea>
+                </label>
+                <p>Leave out patient identifiers, slide filenames and passwords.</p>
+                <p>Review the draft in your email app before sending it to <strong>yslee@urbancorp.co.kr</strong>.</p>
+                <div id="feedback-status" role="status"></div>
+                <div class="review-actions">
+                    <button type="button" id="copy-feedback">Copy feedback</button>
+                    <button class="review-primary" type="submit">Open email draft</button>
+                </div>
+            </form>
+        </dialog>
     </main>
 
     <footer class="home-footer">
@@ -72,7 +73,7 @@
         <a class="home-information-link" href="/ai-guide.html">Important Information</a>
     </footer>
 
-    <script src="js/shared-header.js?v=20261229-catalog"></script>
-    <script type="module" src="js/home.js?v=20261229-catalog"></script>
+    <script src="js/shared-header.js?v=20261229-products-nav"></script>
+    <script type="module" src="js/home.js?v=20261229-review"></script>
 </body>
 </html>

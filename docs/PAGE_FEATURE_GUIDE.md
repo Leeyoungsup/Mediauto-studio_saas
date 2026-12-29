@@ -97,8 +97,7 @@
 | 메뉴 | 설명 |
 | --- | --- |
 | Home | 최근 슬라이드와 프로젝트 현황을 확인합니다. |
-| AI Products | 프로젝트를 열거나 설정합니다. |
-| AI Viewer | 슬라이드와 AI 결과를 검토합니다. |
+| AI Products | 제품별 슬라이드 모음을 선택해 분석 결과를 검토하거나 프로젝트를 설정합니다. |
 | Annotation → Tissue Annotation | 조직 영역 단위 주석 작업공간을 엽니다. |
 | Annotation → Cell Annotation | 패치 기반 세포 주석 작업공간을 엽니다. |
 | Admin | 사용자와 시스템 작업을 관리합니다. Admin에게만 표시됩니다. |
@@ -119,11 +118,13 @@
 
 ### 화면의 역할
 
-프로젝트별·병원별 슬라이드 수를 차트로 확인합니다. 차트에 마우스를 올리면 상세 수가 표시됩니다. `Open Projects`에서 프로젝트 목록을 엽니다.
+`AI review workspace`에서 제품과 슬라이드 모음을 고릅니다. 실제 조직 이미지와 `Review focus`를 확인하고 `Open collection`으로 해당 슬라이드 목록을 엽니다. 같은 브라우저 탭에서 홈으로 돌아오면 마지막에 선택한 제품과 모음이 유지됩니다.
+
+전체 제품 목록은 `All products`에서 열 수 있습니다. 하단의 `Slide counts by project and hospital`을 펼치면 프로젝트별·병원별 슬라이드 수를 확인할 수 있습니다.
 
 ### 최근 슬라이드 다시 열기
 
-`Recent Slides` 영역에는 최근 열었던 슬라이드가 표시됩니다.
+`Recently opened`에는 전체 작업공간에서 최근 연 슬라이드 중 AI 프로젝트 슬라이드가 최대 4개 표시됩니다. `Show all`로 더 볼 수 있습니다.
 
 1. 원하는 슬라이드의 썸네일이나 카드를 찾습니다.
 2. 카드를 누릅니다.
@@ -131,22 +132,19 @@
 
 카드에서는 파일명, 크기, 최근 작업 시각과 작업 상태를 확인할 수 있습니다.
 
-### Quick Actions
+### 검토 의견과 업로드
 
-- `AI Viewer`: AI 프로젝트 선택 화면으로 이동합니다.
-- `Upload`: 슬라이드 업로드 창을 엽니다.
-- `Profile`: 내 정보를 수정합니다.
-- `Admin`: 관리자 화면으로 이동합니다.
-
-역할에 따라 Upload 또는 Admin 항목이 표시되지 않을 수 있습니다.
+- `Share feedback`에서 제품과 주제를 선택한 뒤 의견을 작성합니다. 환자 식별 정보, 파일명, 비밀번호는 제외합니다.
+- `Open email draft`를 누르면 연구팀에 보낼 초안이 메일 앱에서 열립니다. 발송 전에 직접 확인합니다. 메일 앱이 없다면 `Copy feedback`으로 의견을 복사합니다. 플랫폼에 의견을 저장하거나 자동 발송하지 않습니다.
+- 업로드 권한이 있으면 `Upload slide`에서 파일을 추가할 수 있습니다. 프로필과 관리자 기능은 상단 메뉴에서 엽니다.
 
 ---
 
 ## 4. AI Products 페이지
 
-`/project`에서 제품군별로 AI를 탐색합니다. 로그인 후 제품 카드에서 각 슬라이드 모음의 실제 조직 영역을 확인합니다. 원본 파일이나 검토한 타일이 바뀌면 해당 이미지는 표시하지 않습니다. VS General IHC 카드에는 변환 전 IHC 조직이 표시됩니다. 제품 설명과 검토 항목을 읽고 슬라이드 모음을 선택하면 AI Viewer가 열립니다. 유방과 위 PD-L1은 장기별로 두 모음을 한 카드에 표시합니다. Dicom, Philips, Unstain(skin)은 Annotation에서만 표시합니다.
+`/project`에서 제품군별로 AI를 탐색합니다. 로그인 후 제품 카드에서 각 슬라이드 모음의 실제 조직 영역을 확인합니다. 원본 파일이나 검토한 타일이 바뀌면 해당 이미지는 표시하지 않습니다. VS General IHC 카드에는 변환 전 IHC 조직이 표시됩니다. 제품 설명과 검토 항목을 읽고 슬라이드 모음을 선택하면 AI 분석 화면이 열립니다. 유방과 위 PD-L1은 장기별로 두 모음을 한 카드에 표시합니다. Dicom, Philips, Unstain(skin)은 Annotation에서만 표시합니다.
 
-`Project list`에서 프로젝트 이름, 병원, 담당자, 상태, 슬라이드 수, 기본 AI 모델을 확인합니다. `Open`을 누르면 AI Viewer, Tissue Annotation, Cell Annotation 중 작업공간을 선택할 수 있습니다. Admin과 Doctor는 `Info`에서 설명과 설정을 수정할 수 있습니다.
+`Project list`에서 프로젝트 이름, 병원, 담당자, 상태, 슬라이드 수, 기본 AI 모델을 확인합니다. `Open`을 누르면 AI Analysis, Tissue Annotation, Cell Annotation 중 작업공간을 선택할 수 있습니다. Admin과 Doctor는 `Info`에서 설명과 설정을 수정할 수 있습니다.
 
 ![프로젝트 목록과 프로젝트 현황이 표시된 Project 페이지](../figure/manual-redacted/03-project/01-project-list.png)
 
@@ -306,11 +304,11 @@ AI, Tissue Annotation, Cell Annotation 메뉴를 바로 열면 먼저 프로젝�
 
 ### 업로드 위치 선택
 
-1. `Project`에서 대상 프로젝트를 선택합니다.
-2. 필요한 경우 하위 `Folder`를 선택합니다.
-3. 현재 작업공간에서 Upload를 연 경우 현재 프로젝트와 폴더가 미리 선택될 수 있습니다.
+1. 홈에서 `Upload Slide`를 누르고 `AI Products` 또는 `Annotation`을 선택합니다. 분석 화면이나 주석 작업공간에서 열면 현재 작업공간과 폴더가 선택됩니다.
+2. `Project`에서 저장할 프로젝트를 고릅니다. AI Products에는 제품별 데이터셋이 표시됩니다. Annotation에는 주석 전용 프로젝트와 주석 작업이 가능한 AI 프로젝트가 구분되어 표시됩니다.
+3. `Folder`에서 저장 위치를 확인합니다. 탭을 바꾸면 대기 중인 파일은 유지되고 각 탭에서 선택한 위치가 복원됩니다.
 
-프로젝트 선택은 필수입니다.
+같은 프로젝트와 폴더를 선택하면 두 탭의 저장 위치는 같습니다. 업로드를 시작하면 저장 위치를 바꿀 수 없습니다.
 
 ### 파일 추가
 

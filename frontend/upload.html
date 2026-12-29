@@ -176,19 +176,33 @@
 
         /* Folder selector */
         .upload-target {
-            margin: 0 16px 8px;
+            margin: 14px 16px 0;
             display: flex; flex-direction: column; gap: 8px;
             flex-shrink: 0;
         }
+        #upload-workspace {
+            display: flex; padding: 3px; gap: 4px; border: 1px solid var(--border);
+            background: #ebeef6; border-radius: 10px;
+        }
+        #upload-workspace label { flex: 1; position: relative; }
+        #upload-workspace input { position: absolute; opacity: 0; }
+        #upload-workspace span {
+            display: block; padding: 8px; text-align: center; cursor: pointer;
+            font-size: 13px; font-weight: 600; border-radius: 7px; color: var(--text-dim);
+        }
+        #upload-workspace input:checked + span { background: var(--accent); color: white; }
+        #upload-workspace input:focus-visible + span { outline: 2px solid var(--text); }
+        #upload-workspace:disabled { opacity: .7; }
         .folder-selector {
             display: flex; align-items: center; gap: 8px;
             flex-shrink: 0;
         }
         .folder-selector label {
             font-size: 12px; font-weight: 600; color: var(--text-dim);
-            white-space: nowrap;
+            white-space: nowrap; width: 66px;
         }
         .folder-selector select {
+            min-width: 0;
             flex: 1; padding: 6px 10px;
             border: 1px solid var(--border); border-radius: 6px;
             font-size: 12px; color: var(--text);
@@ -200,7 +214,7 @@
         }
         .upload-target-note {
             font-size: 11px; color: var(--text-dim);
-            padding-left: 74px;
+            padding-left: 74px; overflow-wrap: anywhere;
         }
         .upload-blocked {
             margin: 16px; padding: 14px;
@@ -217,6 +231,10 @@
     </div>
 
     <div class="upload-target" id="upload-target">
+        <fieldset id="upload-workspace" aria-label="Upload workspace" disabled>
+            <label><input type="radio" name="workspace" value="ai"><span>AI Products</span></label>
+            <label><input type="radio" name="workspace" value="annotation"><span>Annotation</span></label>
+        </fieldset>
         <div class="folder-selector">
             <label for="project-select">Project:</label>
             <select id="project-select"></select>
@@ -225,9 +243,9 @@
             <label for="folder-select">Folder:</label>
             <select id="folder-select"></select>
         </div>
-        <div class="upload-target-note" id="upload-target-note"></div>
+        <div class="upload-target-note" id="upload-target-note" aria-live="polite"></div>
     </div>
-    <div class="upload-blocked" id="upload-blocked" hidden>
+    <div class="upload-blocked" id="upload-blocked" role="status" hidden>
         Create or select a project before uploading slides.
     </div>
 
@@ -262,7 +280,7 @@
     </div>
 
     <script type="module">
-    import { isAiProject } from './js/product-data.js?v=20261229-catalog';
+    import { setupUploadTargets } from './js/upload-targets.js?v=20261229-upload';
     (function() {
         'use strict';
 
@@ -344,111 +362,8 @@
             }
         }
 
-        // text text text — text text text text
-        const initialPath = new URLSearchParams(location.search).get('path') || '';
         const $projectSelect = document.getElementById('project-select');
         const $folderSelect = document.getElementById('folder-select');
-        const $targetNote = document.getElementById('upload-target-note');
-        const $uploadBlocked = document.getElementById('upload-blocked');
-        let allFolders = [];
-        let projectList = [];
-        let selectedProject = (initialPath || '').split('/').filter(Boolean)[0] || '';
-
-        function projectLabel(project) {
-            return project?.info?.title || project?.name || project?.path || '';
-        }
-
-        function selectedProjectLabel() {
-            const project = projectList.find(p => (p.path || p.name) === selectedProject);
-            return project ? projectLabel(project) : 'selected project';
-        }
-
-        // text text text
-        function setBlocked(blocked) {
-            $uploadBlocked.hidden = !blocked;
-            document.getElementById('drop-zone').style.display = blocked ? 'none' : '';
-            document.getElementById('btn-upload').disabled = true;
-        }
-
-        function renderFolderOptions() {
-            $folderSelect.innerHTML = '';
-            if (!selectedProject) {
-                setBlocked(true);
-                $targetNote.textContent = '';
-                return;
-            }
-            setBlocked(false);
-            const rootOpt = document.createElement('option');
-            rootOpt.value = selectedProject;
-            rootOpt.textContent = 'Project root';
-            $folderSelect.appendChild(rootOpt);
-            for (const f of allFolders) {
-                if (f === selectedProject) continue;
-                if (!f.startsWith(`${selectedProject}/`)) continue;
-                const opt = document.createElement('option');
-                opt.value = f;
-                opt.textContent = '/' + f.split('/').slice(1).join('/');
-                $folderSelect.appendChild(opt);
-            }
-            if (initialPath && initialPath.split('/')[0] === selectedProject &&
-                [...$folderSelect.options].some(o => o.value === initialPath)) {
-                $folderSelect.value = initialPath;
-            }
-            $targetNote.textContent = `Uploads will be saved under project "${selectedProjectLabel()}".`;
-        }
-
-        function renderProjectOptions() {
-            $projectSelect.innerHTML = '';
-            for (const p of projectList) {
-                const opt = document.createElement('option');
-                opt.value = p.path || p.name;
-                opt.textContent = projectLabel(p);
-                $projectSelect.appendChild(opt);
-            }
-            if (!selectedProject && projectList.length) selectedProject = projectList[0].path || projectList[0].name;
-            const hasSelected = selectedProject && [...$projectSelect.options].some(o => o.value === selectedProject);
-            if (hasSelected) {
-                $projectSelect.value = selectedProject;
-            } else {
-                selectedProject = '';
-            }
-            renderFolderOptions();
-        }
-
-        (async function loadFolderTree() {
-            try {
-                const [projectRes, folderRes] = await Promise.all([
-                    authFetch('/slides/projects'),
-                    authFetch('/slides/folder-tree'),
-                ]);
-                if (projectRes.ok) projectList = (await projectRes.json()).projects || [];
-                if (new URLSearchParams(location.search).get('workspace') !== 'annotation') {
-                    projectList = projectList.filter(isAiProject);
-                }
-                if (folderRes.ok) allFolders = (await folderRes.json()).folders || [];
-                renderProjectOptions();
-                return;
-                const res = await authFetch('/slides/folder-tree');
-                if (!res.ok) return;
-                const { folders } = await res.json();
-                for (const f of folders) {
-                    const opt = document.createElement('option');
-                    opt.value = f;
-                    opt.textContent = '/' + f;
-                    $folderSelect.appendChild(opt);
-                }
-                // text text text
-                if (initialPath && [...$folderSelect.options].some(o => o.value === initialPath)) {
-                    $folderSelect.value = initialPath;
-                }
-            } catch { /* text text text root text text */ }
-        })();
-
-        $projectSelect.addEventListener('change', () => {
-            selectedProject = $projectSelect.value;
-            renderFolderOptions();
-        });
-
         function getUploadPath() { return $folderSelect.value; }
 
         const $dropZone = document.getElementById('drop-zone');
@@ -505,12 +420,17 @@
             addFiles(e.dataTransfer.files);
         });
 
-        // ── Opener text text text ──
-        if (window.opener && window.opener._pendingUploadFiles) {
-            const files = window.opener._pendingUploadFiles;
-            window.opener._pendingUploadFiles = null;
-            setTimeout(() => addFiles(files), 100);
-        }
+        // Files dropped in the viewer can arrive before the destination list.
+        let pendingFiles = window.opener?._pendingUploadFiles;
+        if (pendingFiles) window.opener._pendingUploadFiles = null;
+        setupUploadTargets(authFetch, ready => {
+            $dropZone.style.display = ready ? '' : 'none';
+            if (ready && pendingFiles) {
+                addFiles(pendingFiles);
+                pendingFiles = null;
+            }
+            $btnUpload.disabled = !ready || !fileQueue.length;
+        });
 
         function addFiles(fileListObj) {
             if (!getUploadPath()) {
@@ -528,12 +448,14 @@
                 el.className = 'file-item';
                 el.innerHTML = `
                     <div class="file-item-top">
-                        <span class="file-item-name" title="${file.name}">${file.name}</span>
+                        <span class="file-item-name"></span>
                         <span class="file-item-size">${formatSize(file.size)}</span>
                         <span class="file-item-status status-waiting">Waiting</span>
                     </div>
                     <div class="file-item-bar"><div class="file-item-fill"></div></div>
                 `;
+                const name = el.querySelector('.file-item-name');
+                name.textContent = name.title = file.name;
                 $fileList.appendChild(el);
 
                 fileQueue.push({
@@ -679,6 +601,7 @@
             isUploading = true;
             $btnUpload.disabled = true;
             $dropZone.style.display = 'none';
+            document.getElementById('upload-workspace').disabled = true;
             $projectSelect.disabled = true;
             $folderSelect.disabled = true;
             completedCount = 0;

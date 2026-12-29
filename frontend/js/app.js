@@ -392,7 +392,7 @@ function openUploadPopup(files, targetPath = currentBrowsePath) {
     const w = 520, h = 600;
     const left = (screen.width - w) / 2, top = (screen.height - h) / 2;
     window.open(
-        `/upload?path=${encodeURIComponent(targetPath || projectName)}`,
+        `/upload?workspace=ai&path=${encodeURIComponent(targetPath || projectName)}`,
         'upload_popup',
         `width=${w},height=${h},left=${left},top=${top},resizable=yes,scrollbars=yes`
     );

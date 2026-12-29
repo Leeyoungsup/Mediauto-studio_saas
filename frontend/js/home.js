@@ -1,9 +1,16 @@
+import { showReviewProducts } from './review-home.js?v=20261229-review';
 import { isAnnotationPath } from './product-data.js?v=20261229-catalog';
 import { esc as _esc } from './common-utils.js?v=20261204-folder-icon';
 import { startProjectPage, authFetch, fetchProjects } from './project-session.js?v=20261229-catalog';
 import { renderProjectDashboardCharts } from './project-charts.js?v=20261229-projects';
 
 const $recentGrid = document.getElementById('recent-grid');
+const recentToggle = document.getElementById('recent-toggle');
+recentToggle.addEventListener('click', () => {
+    const expanded = $recentGrid.classList.toggle('expanded');
+    recentToggle.textContent = expanded ? 'Show fewer' : 'Show all';
+    recentToggle.setAttribute('aria-expanded', expanded);
+});
 let _mediaTicket = null;
 async function getMediaTicket() {
     if (_mediaTicket && _mediaTicket.int_exp - Math.floor(Date.now() / 1000) > 30) {
@@ -111,6 +118,7 @@ async function loadDashboard() {
         const data = await res.json();
 
         const recent = (data.recent_slides || []).filter(slide => !isAnnotationPath(slide.rel_path));
+        recentToggle.hidden = recent.length <= 4;
         $recentGrid.innerHTML = '';
         if (recent.length === 0) {
             $recentGrid.innerHTML = '<div class="recent-empty">No recently opened slides</div>';
@@ -126,21 +134,27 @@ async function loadDashboard() {
     }
 }
 
-async function loadCharts() {
+async function loadProducts() {
     try {
-        renderProjectDashboardCharts(await fetchProjects());
+        const projects = await fetchProjects();
+        renderProjectDashboardCharts(projects);
+        showReviewProducts(projects);
     } catch {
+        document.getElementById('review-feature').textContent = 'Failed to load products';
         document.getElementById('project-dashboard-charts').textContent = 'Failed to load projects';
     }
 }
 
 const user = startProjectPage('home');
 if (user) {
-    if (user.str_role !== 'admin') document.getElementById('quick-admin').style.display = 'none';
-    if (user.str_role === 'viewer') document.getElementById('quick-upload').style.display = 'none';
+    const upload = document.getElementById('quick-upload');
+    upload.hidden = user.str_role === 'viewer';
+    upload.addEventListener('click', () => {
+        window.open('/upload', 'upload_popup', 'width=560,height=640,resizable=yes,scrollbars=yes');
+    });
     const refresh = () => {
         loadDashboard();
-        loadCharts();
+        loadProducts();
     };
     window.addEventListener('message', event => {
         if (event.data?.type === 'upload-complete') refresh();

@@ -33,7 +33,7 @@ window.MediautoHeader?.render({
 
 if (!currentUser || currentUser.str_role !== 'admin') {
     alert('Administrator permission is required.');
-    location.href = '/ai';
+    location.href = '/project';
 }
 
 const currentUserId = String(currentUser?._id || currentUser?.str_id || currentUser?.id || '');
@@ -114,7 +114,7 @@ async function authFetch(path, options = {}) {
     if (res.status === 403) {
         const data = await res.json().catch(() => ({}));
         alert(data.detail || 'Permission denied.');
-        location.href = '/ai';
+        location.href = '/project';
         return null;
     }
     return res;

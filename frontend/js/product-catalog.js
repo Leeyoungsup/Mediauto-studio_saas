@@ -1,6 +1,6 @@
 import { buildCatalog } from './product-data.js?v=20261229-wsi';
 import { esc } from './common-utils.js?v=20261204-folder-icon';
-import { authFetch } from './project-session.js?v=20261229-catalog';
+import { loadProductCover } from './product-cover.js?v=20261229-review';
 
 function cardHtml({ family, title, shared, summary, review, datasets }) {
     const links = datasets.map(({ path, label, project }) => {
@@ -36,26 +36,6 @@ export function createCatalog() {
     const toggle = document.getElementById('product-toggle');
     let selected = 'All';
     let cards = [];
-    // Reuse authenticated JPEGs across filters and shared slide collections.
-    const previews = new Map();
-    async function showPreview(img) {
-        const path = img.dataset.cover;
-        if (!previews.has(path)) {
-            previews.set(path, authFetch('/slides/product-cover?project=' + encodeURIComponent(path))
-                .then(res => res?.ok ? res.blob() : null)
-                .then(blob => blob?.type === 'image/jpeg' ? URL.createObjectURL(blob) : null)
-                .catch(() => null));
-        }
-        const url = await previews.get(path);
-        if (!url) {
-            img.nextElementSibling.textContent += ' · Preview unavailable';
-            previews.delete(path);
-            return;
-        }
-        img.src = url;
-        img.hidden = false;
-    }
-
     toggle.addEventListener('click', () => {
         catalog.hidden = !catalog.hidden;
         management.hidden = !catalog.hidden;
@@ -69,7 +49,15 @@ export function createCatalog() {
             `<button aria-pressed="${name === selected}">${esc(name)}</button>`).join('');
         grid.innerHTML = cards.filter(card => selected === 'All' || card.family === selected)
             .map(cardHtml).join('') || '<p>No AI products available.</p>';
-        grid.querySelectorAll('img[data-cover]').forEach(showPreview);
+        grid.querySelectorAll('img[data-cover]').forEach(async img => {
+            const url = await loadProductCover(img.dataset.cover);
+            if (url) {
+                img.src = url;
+                img.hidden = false;
+            } else {
+                img.nextElementSibling.textContent += ' · Preview unavailable';
+            }
+        });
     }
     filters.addEventListener('click', event => {
         if (event.target.tagName !== 'BUTTON') return;
