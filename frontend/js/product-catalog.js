@@ -1,8 +1,8 @@
 import { modelGuide } from './model-guide.js?v=20261229-scores';
-import { categories, reviewCatalog, collectionUrl } from './product-data.js?v=20261229-scores';
+import { categories, reviewCatalog, collectionUrl } from './product-data.js?v=20261229-pdl1-group';
 import { esc } from './common-utils.js?v=20261204-folder-icon';
-import { exampleFor } from './review-comparison.js?v=20261229-scores';
-import { authFetch } from './project-session.js?v=20261229-catalog';
+import { exampleFor } from './review-comparison.js?v=20261229-pdl1-group';
+import { authFetch } from './project-session.js?v=20261229-pdl1-group';
 
 function cardHtml(card) {
     const { family, title, shared, summary, review, datasets } = card;

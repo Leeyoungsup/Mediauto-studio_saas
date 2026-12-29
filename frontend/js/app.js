@@ -1,4 +1,4 @@
-import { isAiProject, isAnnotationPath } from './product-data.js?v=20261229-catalog';
+import { isAiProject, isAnnotationPath } from './product-data.js?v=20261229-pdl1-group';
 import { bindSlideSelection } from './slide-selection.js?v=20261229-projects';
 import { createProjectGate } from './project-gate.js?v=20261229-catalog';
 import { applyPdScoreColors, cpsCounts } from './pd-score.js?v=20261217-confidence-preferences';

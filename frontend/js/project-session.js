@@ -1,4 +1,4 @@
-import { isAiProject } from './product-data.js?v=20261229-catalog';
+import { isAiProject } from './product-data.js?v=20261229-pdl1-group';
 // Shared session and API calls for the dashboard and project list.
 const accessToken = localStorage.getItem('access_token');
 

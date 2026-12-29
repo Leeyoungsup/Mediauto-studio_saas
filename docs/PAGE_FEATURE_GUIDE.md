@@ -134,7 +134,7 @@ Precise 탭에서는 `Detection Results` 자리에 `Probability maps`가 표시�
 2. 경계선을 움직이면 왼쪽에 원본, 오른쪽에 AI 결과가 보입니다. 키보드 방향키로도 조절할 수 있습니다. `Reset split`을 누르면 중앙으로 돌아갑니다.
 3. `Review focus`에서 검토할 내용을 확인합니다. `Open collection`에서 선택한 데이터셋의 실제 슬라이드를 엽니다. 라벨링은 별도의 Annotation 메뉴에서 시작합니다.
 
-비교 이미지는 등록된 슬라이드의 같은 영역과 저장된 AI 결과로 미리 만듭니다. Quanti와 Precise는 비교 이미지 아래에 클래스별 색상을 표시합니다. Precise는 개별 조직의 확률에 따라 색을 혼합하며 배경은 투명합니다. 유방암 기본 및 KP는 CPS Test B, 위암 NDPI는 CPS Test C 결과를 사용합니다. 가상염색은 마커별로 해당 원본과 Virtual H&E 결과를 비교합니다. 검출 표시는 미리보기 생성 시점의 기준을 사용하므로 개인별 Confidence 설정에 따른 결과는 해당 슬라이드에서 확인하세요.
+비교 이미지는 등록된 슬라이드의 같은 영역과 저장된 AI 결과로 미리 만듭니다. Quanti와 Precise는 비교 이미지 아래에 클래스별 색상을 표시합니다. Precise는 개별 조직의 확률에 따라 색을 혼합하며 배경은 투명합니다. 유방암은 CPS Test B, 위암 NDPI는 CPS Test C 결과를 사용합니다. 가상염색은 마커별로 해당 원본과 Virtual H&E 결과를 비교합니다. 검출 표시는 미리보기 생성 시점의 기준을 사용하므로 개인별 Confidence 설정에 따른 결과는 해당 슬라이드에서 확인하세요.
 
 전체 제품 목록은 `All products`에서 열 수 있습니다. 하단의 `Slide counts by project and hospital`을 펼치면 프로젝트별·병원별 슬라이드 수를 확인할 수 있습니다.
 
@@ -148,7 +148,7 @@ Precise 탭에서는 `Detection Results` 자리에 `Probability maps`가 표시�
 
 ## 4. AI Products 페이지
 
-`/project`에서 제품군별로 AI를 탐색합니다. 로그인 후 제품 카드에서 각 슬라이드 모음의 실제 조직 영역을 확인합니다. 제품 카드에는 홈의 Detail 원본 이미지를 사용합니다. 원본 파일이나 저장 결과가 바뀌면 이미지를 다시 준비해야 합니다. VS General IHC 카드에는 변환 전 IHC 조직이 표시됩니다. 제품 설명과 검토 항목을 읽고 슬라이드 모음을 선택하면 AI 분석 화면이 열립니다. 유방 PD-L1의 기본 및 KP 모음은 한 카드에서 선택합니다. 위 PD-L1의 Leica 모음은 제품 소개에서 제외했습니다. Dicom, Philips, Unstain(skin)은 Annotation에서만 표시합니다.
+`/project`에서 제품군별로 AI를 탐색합니다. 로그인 후 제품 카드에서 각 슬라이드 모음의 실제 조직 영역을 확인합니다. 제품 카드에는 홈의 Detail 원본 이미지를 사용합니다. 원본 파일이나 저장 결과가 바뀌면 이미지를 다시 준비해야 합니다. VS General IHC 카드에는 변환 전 IHC 조직이 표시됩니다. 제품 설명과 검토 항목을 읽고 슬라이드 모음을 선택하면 AI 분석 화면이 열립니다. Quanti PD-L1 카드에서 Stomach 또는 Breast를 선택합니다. 위 PD-L1의 Leica 모음은 제품 소개에서 제외했습니다. Dicom, Philips, Unstain(skin), KP PD-L1(Breast)는 Annotation에서만 표시합니다.
 
 `Project list`에서 프로젝트 이름, 병원, 담당자, 상태, 슬라이드 수, 기본 AI 모델을 확인합니다. `Open`을 누르면 AI Analysis, Tissue Annotation, Cell Annotation 중 작업공간을 선택할 수 있습니다. Admin과 Doctor는 `Info`에서 설명과 설정을 수정할 수 있습니다.
 

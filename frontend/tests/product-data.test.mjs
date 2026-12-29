@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import { buildCatalog, isAiProject, isAnnotationPath } from '../js/product-data.js';
 
 test('annotation-only roots are excluded even after a display title change', () => {
-    const projects = ['dicom_mt8afpnc', 'philips_mrilyv4y', 'unstain_skin_mt865kil']
+    const projects = ['dicom_mt8afpnc', 'philips_mrilyv4y', 'unstain_skin_mt865kil', 'KP PD-L1(Breast)']
         .map(path => ({ path, info: { title: 'Renamed' } }));
     for (const project of projects) {
         assert.equal(isAnnotationPath('/' + project.path + '/batch'), true);
         assert.equal(isAiProject(project), false);
     }
     assert.deepEqual(buildCatalog(projects), []);
-    assert.equal(projects.length, 3);
+    assert.equal(projects.length, 4);
     assert.equal(isAnnotationPath('HnE(BR)/Philips'), false);
 });
 
@@ -18,8 +18,8 @@ test('PD-L1 collections stay individually addressable under the correct organ', 
     const paths = ['KP PD-L1(Breast)', 'leica_pd-l1_st_mqkbqqym', 'pd-l1_br_mssfc5z7', 'IHC(PD-L1)'];
     const cards = buildCatalog(paths.map(path => ({ path })));
     assert.deepEqual(cards.map(c => [c.title, ...c.datasets.map(d => d.path)]),
-        [['Quanti Stomach PDL1', paths[3], paths[1]], ['Quanti Breast PDL1', paths[2], paths[0]]]);
-    assert.equal(buildCatalog([{ path: paths[0] }])[0].datasets.length, 1);
+        [['Quanti PD-L1', paths[3], paths[2], paths[1]]]);
+    assert.equal(buildCatalog([{ path: paths[0] }]).length, 0);
 });
 
 test('new collections use their own editable description and no unrelated illustration', () => {

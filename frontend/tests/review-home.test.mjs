@@ -13,14 +13,14 @@ test('home restores the product and collection and keeps slide identifiers out o
         });
         return nodes.get(id);
     }
-    const selection = { product: 'Quanti Breast PDL1', path: 'KP PD-L1(Breast)' };
+    const selection = { product: 'Quanti PD-L1', path: 'pd-l1_br_mssfc5z7' };
     let copied = '';
     const submissions = [];
     const globals = {
         document: { getElementById: byId },
         localStorage: { getItem: () => 'test' },
         sessionStorage: {
-            getItem: () => JSON.stringify(selection),
+            getItem: () => JSON.stringify({ ...selection, product: 'Quanti Breast PDL1' }),
             setItem: (_key, value) => assert.deepEqual(JSON.parse(value), selection),
         },
         navigator: { clipboard: { writeText: text => { copied = text; } } },
@@ -37,18 +37,18 @@ test('home restores the product and collection and keeps slide identifiers out o
     }
     const { showReviewProducts } = await import('../js/review-home.js');
     showReviewProducts([
-        { path: 'dicom_mt8afpnc' }, { path: 'IHC(HER2)' }, { path: 'pd-l1_br_mssfc5z7' },
+        { path: 'dicom_mt8afpnc' }, { path: 'IHC(HER2)' }, { path: 'IHC(PD-L1)' }, { path: 'KP PD-L1(Breast)' },
         { path: selection.path, slide_count: 45 },
     ]);
     assert.doesNotMatch(byId('review-products').innerHTML, /dicom/);
-    assert.match(byId('review-feature').innerHTML, /KP%20PD-L1\(Breast\)/);
+    assert.match(byId('review-feature').innerHTML, /pd-l1_br_mssfc5z7/);
     assert.match(byId('review-feature').innerHTML, /45 slides/);
     byId('open-feedback').click();
     assert.equal(byId('feedback-product').value, selection.product);
     byId('feedback-topic').value = 'Usability';
     byId('feedback-note').value = 'Review text';
     await byId('copy-feedback').click();
-    assert.equal(copied, 'MeDIAuto AI · Quanti Breast PDL1 · Usability\n\nReview text');
+    assert.equal(copied, 'MeDIAuto AI · Quanti PD-L1 · Usability\n\nReview text');
     const submit = () => byId('feedback-form').submit({ preventDefault() {} });
     await submit();
     assert.equal(byId('feedback-note').value, 'Review text');
@@ -76,12 +76,10 @@ test('each collection and model uses its own slide snapshot', async () => {
     assert.equal(exampleFor({ annotation: true }, ''), null);
     const pd = { family: 'Quanti PD-L1' };
     assert.equal(exampleFor(pd, 'IHC(PD-L1)')[0], 'pd-stomach');
-    assert.equal(exampleFor(pd, 'KP PD-L1(Breast)')[0], 'pd-kp');
+    assert.equal(exampleFor(pd, 'KP PD-L1(Breast)'), null);
     assert.equal(exampleFor(pd, 'pd-l1_br_mssfc5z7')[0], 'pd-breast');
     assert.equal(exampleFor(pd, 'leica_pd-l1_st_mqkbqqym'), null);
-    for (const path of ['pd-l1_br_mssfc5z7','KP PD-L1(Breast)']) {
-        assert.match(exampleFor(pd, path)[1], /Test B$/);
-    }
+    assert.match(exampleFor(pd, 'pd-l1_br_mssfc5z7')[1], /Test B$/);
     assert.equal(exampleFor({ shared: true }, 'IHC(ER,PR)')[0], 'vs-er-pr');
     assert.equal(exampleFor({ shared: true }, 'IHC(KI-67)')[0], 'vs-ki67');
     assert.equal(exampleFor({}, 'new-project'), null);

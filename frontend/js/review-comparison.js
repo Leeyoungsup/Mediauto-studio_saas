@@ -1,10 +1,9 @@
 import { readLegend, displayLegend } from './review-legend.js?v=20261229-classes';
-import { authFetch } from './project-session.js?v=20261229-catalog';
+import { authFetch } from './project-session.js?v=20261229-pdl1-group';
 import { loadProductCover } from './product-cover.js?v=20261229-review';
 
 const fields = {
     'pd-l1_br_mssfc5z7': ['pd-breast', 'Breast CPS · Test B'],
-    'KP PD-L1(Breast)': ['pd-kp', 'Breast CPS · KP · Test B'],
     'IHC(PD-L1)': ['pd-stomach', 'Stomach CPS · Test C'],
     'HnE(BR)': ['he-breast', 'Breast H&E'],
     'HnE(ST)': ['he-stomach', 'Stomach H&E'],

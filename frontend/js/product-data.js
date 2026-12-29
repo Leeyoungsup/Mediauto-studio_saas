@@ -1,7 +1,7 @@
 // Project paths stay stable when the display title is edited.
 const annotationRoots = new Set([
     'dicom_mt8afpnc', 'philips_mrilyv4y', 'unstain_skin_mt865kil',
-    'dicom', 'philips', 'unstain(skin)',
+    'dicom', 'philips', 'unstain(skin)', 'kppd-l1(breast)',
 ]);
 
 export function isAnnotationPath(path) {
@@ -22,16 +22,10 @@ const products = [
         review: 'Compare weak and strong staining where adjacent cells receive different grades.',
     },
     {
-        family: 'Quanti PD-L1', title: 'Quanti Stomach PDL1',
-        datasets: [['IHC(PD-L1)', 'NDPI'], ['leica_pd-l1_st_mqkbqqym', 'Leica']],
-        summary: 'The Test C preview shows gastric PD-L1 staining and the tumor and immune cell counts used to calculate the combined positive score (CPS).',
-        review: 'Compare cell classifications with the original stain near tumor borders.',
-    },
-    {
-        family: 'Quanti PD-L1', title: 'Quanti Breast PDL1',
-        datasets: [['pd-l1_br_mssfc5z7', 'Breast'], ['KP PD-L1(Breast)', 'KP']],
-        summary: 'The preview uses Test B to show PD-L1 expression in breast tissue. See how positive tumor and immune cell detections contribute to CPS.',
-        review: 'Compare models A, B and C on the same region and inspect cells that change class.',
+        family: 'Quanti PD-L1', title: 'Quanti PD-L1',
+        datasets: [['IHC(PD-L1)', 'Stomach'], ['pd-l1_br_mssfc5z7', 'Breast'], ['leica_pd-l1_st_mqkbqqym', 'Stomach · Leica']],
+        summary: 'Review PD-L1 staining in tumor and immune cells and see how the detected cells contribute to the combined positive score (CPS).',
+        review: 'Check classifications near tumor borders. Compare models A, B and C on the same region to spot cells that change class.',
     },
     {
         family: 'Quanti HE', title: 'Quanti General HE',

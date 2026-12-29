@@ -1,7 +1,7 @@
-import { authFetch } from './project-session.js?v=20261229-catalog';
+import { authFetch } from './project-session.js?v=20261229-pdl1-group';
 import { modelGuide } from './model-guide.js?v=20261229-scores';
-import { categories, reviewCatalog, collectionUrl } from './product-data.js?v=20261229-scores';
-import { mountComparison } from './review-comparison.js?v=20261229-scores';
+import { categories, reviewCatalog, collectionUrl } from './product-data.js?v=20261229-pdl1-group';
+import { mountComparison } from './review-comparison.js?v=20261229-pdl1-group';
 import { esc } from './common-utils.js?v=20261204-folder-icon';
 
 const byId = id => document.getElementById(id);
@@ -76,6 +76,9 @@ function showCategory(category) {
 
 export function showReviewProducts(projects) {
     catalog = reviewCatalog(projects);
+    if (['Quanti Breast PDL1', 'Quanti Stomach PDL1'].includes(selection.product)) {
+        selection.product = 'Quanti PD-L1';
+    }
     groups.innerHTML = categories.map(category => `<button>${category}</button>`).join('');
     groups.querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => showCategory(btn.textContent)));
     const saved = catalog.find(card => card.title === selection.product);

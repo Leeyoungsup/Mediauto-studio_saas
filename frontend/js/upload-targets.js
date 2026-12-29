@@ -1,4 +1,4 @@
-import { buildCatalog, isAiProject, isAnnotationPath } from './product-data.js?v=20261229-wsi';
+import { buildCatalog, isAiProject, isAnnotationPath } from './product-data.js?v=20261229-pdl1-group';
 
 export function uploadGroups(projects, workspace) {
     if (workspace === 'annotation') {
