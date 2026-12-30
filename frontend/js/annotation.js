@@ -1,3 +1,4 @@
+import { preciseTasks, matchesCollection } from './precise-tasks.js?v=20261230-precise';
 import { bindSlideSelection } from './slide-selection.js?v=20261229-projects';
 import { createProjectGate } from './project-gate.js?v=20261229-catalog';
 import { applyPdScoreColors, cpsCounts, PD_L1_CPS_COLORS } from './pd-score.js?v=20261217-confidence-preferences';
@@ -6816,6 +6817,7 @@ const AUTO_AI_TASK_OPTIONS = [
     { model: 'Quanti HE',      variant: 'Stomach', label: 'Quanti HE · Stomach' },
     { model: 'Quanti HE',      variant: 'Breast',  label: 'Quanti HE · Breast' },
     { model: 'Quanti HE',      variant: 'Other',   label: 'Quanti HE · Other' },
+    ...preciseTasks,
     { model: 'Quanti PD-L1',    variant: 'Stomach', label: 'Quanti PD-L1 · Stomach (CPS)' },
     { model: 'Quanti PD-L1',    variant: 'Stomach_Test_A', label: 'Quanti PD-L1 - Stomach (CPS)_Test A' },
     { model: 'Quanti PD-L1',    variant: 'Stomach_Test_B', label: 'Quanti PD-L1 - Stomach (CPS)_Test B' },
@@ -6887,6 +6889,7 @@ async function openFolderAiConfigDialog(folderPath, folderName) {
 
     const $list = backdrop.querySelector('#ai-cfg-list');
     for (const opt of AUTO_AI_TASK_OPTIONS) {
+        if (!matchesCollection(opt, folderPath)) continue;
         const key = `${opt.model}::${opt.variant}`;
         const wrap = document.createElement('div');
         wrap.className = 'ai-cfg-item';

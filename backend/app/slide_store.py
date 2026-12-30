@@ -591,6 +591,7 @@ async def repair_folder_ai_config_paths() -> int:
                     {"$set": {
                         "bool_enabled": bool(dict_doc.get("bool_enabled", False)),
                         "list_tasks": dict_doc.get("list_tasks") or [],
+                        "bool_precise_he_configured": bool(dict_doc.get("bool_precise_he_configured")),
                         "dt_updated_at": dt_now,
                     }},
                 )

@@ -45,6 +45,9 @@ from app.jpeg_to_pyramidal_tiff import (
 from app.dicom_slide import cleanup_dicom_archive_cache
 from app.project_utils import (
     clean_ai_tasks as _clean_ai_tasks,
+    effective_folder_tasks,
+    effective_project_tasks,
+    tasks_for_collection,
     list_project_dirs as _list_project_dirs,
     parse_ai_tasks_json as _parse_ai_tasks_json,
     project_public_info as _project_public_info,
@@ -1230,6 +1233,7 @@ async def _clone_legacy_folder_config(db, str_norm: str) -> Optional[dict]:
             "$set": {
                 "bool_enabled": bool(dict_legacy.get("bool_enabled", False)),
                 "list_tasks": dict_legacy.get("list_tasks") or [],
+                "bool_precise_he_configured": bool(dict_legacy.get("bool_precise_he_configured")),
                 "dt_updated_at": dt_now,
                 "str_restored_from_path": str_legacy,
             },
@@ -1257,7 +1261,7 @@ async def get_folder_config(path: str = Query("")):
         str_project = _project_path_from_folder(str_norm)
         if str_project:
             dict_project = await db.project_infos.find_one({"str_project_path": str_project})
-            list_project_tasks = _clean_ai_tasks((dict_project or {}).get("list_project_ai_tasks") or [])
+            list_project_tasks = _clean_ai_tasks(effective_project_tasks(dict_project or {}))
             if dict_project and dict_project.get("bool_project_ai_enabled") and list_project_tasks:
                 return {
                     "path": str_norm,
@@ -1269,7 +1273,7 @@ async def get_folder_config(path: str = Query("")):
                 }
         return {"path": str_norm, "enabled": False, "tasks": [], "source": "none", "inherited": False}
     list_out = []
-    for t in (dict_doc.get("list_tasks") or []):
+    for t in await effective_folder_tasks(db, dict_doc):
         dict_task = {"model": t.get("model", ""), "variant": t.get("variant", "")}
         if t.get("target_mpp") is not None:
             dict_task["target_mpp"] = float(t.get("target_mpp"))
@@ -1306,33 +1310,9 @@ async def save_folder_config(
     except Exception as e:
         raise HTTPException(400, f"?????tasks_json: {e}")
 
-    dict_legacy_models = {
-        "HE-Fit": "Quanti HE",
-        "PD-Score": "Quanti PD-L1",
-        "Precise-IHC": "Quanti IHC",
-        "VS-IHC": "VS IHC",
-    }
-    set_allowed_models = {"Quanti HE", "Quanti PD-L1", "Quanti IHC", "VS IHC"}
-    list_clean = []
-    for dict_t in list_raw:
-        if not isinstance(dict_t, dict):
-            continue
-        str_model = str(dict_t.get("model", "")).strip()
-        str_variant = str(dict_t.get("variant", "")).strip()
-        str_model = dict_legacy_models.get(str_model, str_model)
-        if str_model not in set_allowed_models or not str_variant:
-            continue
-        dict_entry = {"model": str_model, "variant": str_variant}
-        if str_model == "VS IHC":
-            try:
-                float_mpp = float(dict_t.get("target_mpp", 2.0))
-            except (TypeError, ValueError):
-                float_mpp = 2.0
-            dict_entry["target_mpp"] = float_mpp
-        list_clean.append(dict_entry)
-
     db = get_db()
     str_norm = _norm_folder_path(path)
+    list_clean = tasks_for_collection(_clean_ai_tasks(list_raw), str_norm)
     dict_before = await db.folder_ai_configs.find_one({"str_rel_path": str_norm})
     dt_now = datetime.now(timezone.utc)
     await db.folder_ai_configs.update_one(
@@ -1341,6 +1321,7 @@ async def save_folder_config(
             "$set": {
                 "bool_enabled": bool(enabled),
                 "list_tasks": list_clean,
+                "bool_precise_he_configured": True,
                 "dt_updated_at": dt_now,
             },
             "$setOnInsert": {

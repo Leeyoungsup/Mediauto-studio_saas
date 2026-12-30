@@ -722,15 +722,6 @@ async def _prepare_selected_indexes_first(db, list_configs):
     return attempted
 
 
-def _with_precise_he(tasks, folder):
-    """Pair enabled HE collections with their heatmap without changing saved tasks."""
-    root = folder.replace("\\", "/").strip("/").split("/", 1)[0]
-    organ = precise_he.PROJECTS.get(root)
-    if not organ or any(task.get("model") == precise_he.MODEL for task in tasks):
-        return tasks
-    return [*tasks, {"model": precise_he.MODEL, "variant": organ}]
-
-
 async def _scan_and_infer_once() -> None:
     """1 text — text text folder config text text text text text text.
 
@@ -741,7 +732,7 @@ async def _scan_and_infer_once() -> None:
     """
     from app.database import is_db_connected, get_db
     from app import slide_store
-    from app.project_utils import project_ai_tasks
+    from app.project_utils import effective_folder_tasks, effective_project_tasks
 
     if not is_db_connected():
         return
@@ -765,7 +756,7 @@ async def _scan_and_infer_once() -> None:
         if dict_cfg.get("bool_enabled"):
             list_configs.append({
                 **dict_cfg,
-                "list_tasks": _with_precise_he(dict_cfg.get("list_tasks") or [], str_cfg_path),
+                "list_tasks": await effective_folder_tasks(db, dict_cfg),
             })
 
     async for dict_project in db.project_infos.find({
@@ -777,7 +768,7 @@ async def _scan_and_infer_once() -> None:
         str_project_path = (dict_project.get("str_project_path") or "").replace("\\", "/").strip("/")
         list_tasks = []
         if dict_project.get("bool_project_ai_enabled"):
-            list_tasks.extend(project_ai_tasks(dict_project.get("list_project_ai_tasks")))
+            list_tasks.extend(effective_project_tasks(dict_project))
         dict_unique_tasks = {}
         for dict_task in list_tasks:
             str_model_key = dict_task.get("model") or ""
@@ -809,8 +800,7 @@ async def _scan_and_infer_once() -> None:
             list_configs.append({
                 "str_rel_path": str_rel_path,
                 "bool_enabled": True,
-                "list_tasks": (_with_precise_he(list_tasks, str_rel_path)
-                               if dict_project.get("bool_project_ai_enabled") else list_tasks),
+                "list_tasks": list_tasks,
                 "str_inherited_from_project": str_project_path,
             })
 

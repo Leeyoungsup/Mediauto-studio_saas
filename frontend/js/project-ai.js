@@ -1,3 +1,4 @@
+import { preciseTasks, matchesCollection } from './precise-tasks.js?v=20261230-precise';
 import { esc as _esc } from './common-utils.js?v=20261204-folder-icon';
 const $projectAiEnabledInput = document.getElementById('project-ai-enabled-input');
 const $projectAiTaskList = document.getElementById('project-ai-task-list');
@@ -8,6 +9,7 @@ const PROJECT_AI_TASK_OPTIONS = [
     { model: 'Quanti HE', variant: 'Stomach', label: 'Quanti HE - Stomach' },
     { model: 'Quanti HE', variant: 'Breast', label: 'Quanti HE - Breast' },
     { model: 'Quanti HE', variant: 'Other', label: 'Quanti HE - Other' },
+    ...preciseTasks,
     ...['Stomach', 'Breast'].flatMap(tissue => ['A', 'B', 'C'].map(test => ({
         model: 'Quanti PD-L1', variant: `${tissue}_Test_${test}`,
         group: `Quanti PD-L1 - ${tissue} (CPS)`, label: `Test ${test}`,
@@ -77,7 +79,7 @@ function setAnnotationAiEnabled(enabled) {
     if ($annotationAiSelect) $annotationAiSelect.disabled = !enabled;
 }
 
-function renderProjectAiTasks(tasks = []) {
+function renderProjectAiTasks(tasks = [], projectPath) {
     if (!$projectAiTaskList) return;
     const selected = new Set();
     const vsMpps = {};
@@ -92,6 +94,7 @@ function renderProjectAiTasks(tasks = []) {
     $projectAiTaskList.innerHTML = '';
     const groups = new Map();
     for (const opt of PROJECT_AI_TASK_OPTIONS) {
+        if (!matchesCollection(opt, projectPath)) continue;
         const wrap = document.createElement('div');
         wrap.className = 'project-ai-item';
         wrap.dataset.model = opt.model;
@@ -211,11 +214,11 @@ $annotationAiEnabledInput?.addEventListener('change', () => {
     setAnnotationAiEnabled($annotationAiEnabledInput.checked);
 });
 
-export function fillProjectAi(info) {
+export function fillProjectAi(info, projectPath) {
     if ($projectAiEnabledInput) {
         $projectAiEnabledInput.checked = Boolean(info.project_ai_enabled);
     }
-    renderProjectAiTasks(info.project_ai_tasks || []);
+    renderProjectAiTasks(info.project_ai_tasks || [], projectPath);
     if ($annotationAiEnabledInput) {
         $annotationAiEnabledInput.checked = Boolean(info.annotation_ai_enabled);
     }

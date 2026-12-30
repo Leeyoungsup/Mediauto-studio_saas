@@ -23,6 +23,7 @@ from app.project_utils import (
     project_public_info,
     sync_project_cell_annotation_classes,
     upsert_project_info,
+    tasks_for_collection,
 )
 
 
@@ -151,7 +152,7 @@ class ProjectForm:
 
     async def save(self, name: str, previous=None) -> dict:
         """Persist the project and return the corresponding audit snapshot."""
-        tasks = parse_ai_tasks_json(self.project_ai_tasks_json)
+        tasks = tasks_for_collection(parse_ai_tasks_json(self.project_ai_tasks_json), name)
         title = self.title or name
         await upsert_project_info(
             str_project_path=name,

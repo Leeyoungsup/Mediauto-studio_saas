@@ -1,6 +1,6 @@
 import { esc as _esc } from './common-utils.js?v=20261204-folder-icon';
 import { startProjectPage, authFetch, fetchProjects } from './project-session.js?v=20261229-pdl1-group';
-import { projectAiFields, fillProjectAi, summarizeProjectAi } from './project-ai.js?v=20261229-projects';
+import { projectAiFields, fillProjectAi, summarizeProjectAi } from './project-ai.js?v=20261230-precise';
 
 import { createCatalog } from './product-catalog.js?v=20261229-all';
 
@@ -97,7 +97,7 @@ function openProjectDialog(mode, project = null) {
     $projectStatusInput.value = info.status || 'active';
     $projectDueInput.value = info.due_date || '';
     $projectDescriptionInput.value = info.description || '';
-    fillProjectAi(info);
+    fillProjectAi(info, _editingProjectPath);
     $projectDialog.showModal();
 }
 

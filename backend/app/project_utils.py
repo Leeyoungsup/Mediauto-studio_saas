@@ -7,6 +7,7 @@ from typing import Optional
 
 from fastapi import HTTPException
 
+from app.ai_pipelines import precise_he
 from app.config import settings
 from app.database import get_db, is_db_connected
 from app.runtime_settings import get_pdl1_cps_colors
@@ -317,10 +318,42 @@ def list_project_dirs() -> list[Path]:
     )
 
 
+def tasks_for_collection(tasks, path, default_on=False):
+    """Resolve the sole compatible heatmap for the collection, preserving other tasks."""
+    root = (path or "").replace("\\", "/").strip("/").split("/", 1)[0]
+    organ = precise_he.PROJECTS.get(root)
+    selected = {"model": precise_he.MODEL, "variant": organ}
+    result = [t for t in tasks if t.get("model") != precise_he.MODEL]
+    if organ and (default_on or selected in tasks):
+        result.append(selected)
+    return result
+
+
+def effective_project_tasks(project):
+    tasks = project_ai_tasks(project.get("list_project_ai_tasks"))
+    return tasks_for_collection(tasks, project.get("str_project_path"),
+                          not project.get("bool_precise_he_configured"))
+
+
+async def effective_folder_tasks(db, folder):
+    tasks = folder.get("list_tasks") or []
+    path = folder.get("str_rel_path", "").replace("\\", "/").strip("/")
+    root = path.split("/", 1)[0]
+    default_on = False
+    # Older folder overrides only covered Quanti/VS. Inherit Precise until edited.
+    if root in precise_he.PROJECTS and not folder.get("bool_precise_he_configured"):
+        project = await db.project_infos.find_one({"str_project_path": root}) or {}
+        default_on = not project.get("bool_precise_he_configured") or (
+            project.get("bool_project_ai_enabled")
+            and any(t["model"] == precise_he.MODEL for t in effective_project_tasks(project))
+        )
+    return tasks_for_collection(tasks, path, default_on)
+
+
 def project_public_info(dict_doc: Optional[dict]) -> dict:
     dict_doc = dict_doc or {}
     list_tasks = []
-    for task in project_ai_tasks(dict_doc.get("list_project_ai_tasks")):
+    for task in effective_project_tasks(dict_doc):
         dict_task = {"model": task.get("model", ""), "variant": task.get("variant", "")}
         if task.get("target_mpp") is not None:
             dict_task["target_mpp"] = float(task.get("target_mpp"))
@@ -351,7 +384,7 @@ def clean_ai_tasks(list_raw: list) -> list[dict]:
         "Precise-IHC": "Quanti IHC",
         "VS-IHC": "VS IHC",
     }
-    set_allowed_models = {"Quanti HE", "Quanti PD-L1", "Quanti IHC", "VS IHC"}
+    set_allowed_models = {"Quanti HE", "Quanti PD-L1", "Quanti IHC", "VS IHC", precise_he.MODEL}
     list_clean = []
     for dict_t in list_raw if isinstance(list_raw, list) else []:
         if not isinstance(dict_t, dict):
@@ -360,6 +393,8 @@ def clean_ai_tasks(list_raw: list) -> list[dict]:
         str_variant = str(dict_t.get("variant", "")).strip()
         str_model = dict_legacy_models.get(str_model, str_model)
         if str_model not in set_allowed_models or not str_variant:
+            continue
+        if str_model == precise_he.MODEL and str_variant not in precise_he.PROJECTS.values():
             continue
         dict_entry = {"model": str_model, "variant": str_variant}
         if str_model == "VS IHC":
@@ -442,7 +477,10 @@ async def upsert_project_info(
                 "str_due_date": str_due_date.strip(),
                 "str_description": str_description.strip(),
                 "bool_project_ai_enabled": bool(bool_project_ai_enabled),
-                "list_project_ai_tasks": project_ai_tasks(clean_ai_tasks(list_project_ai_tasks or [])),
+                "bool_precise_he_configured": True,
+                "list_project_ai_tasks": tasks_for_collection(
+                    project_ai_tasks(clean_ai_tasks(list_project_ai_tasks or [])), str_project_path
+                ),
                 "bool_annotation_ai_enabled": bool(dict_annotation_ai.get("enabled")),
                 "str_annotation_ai_key": dict_annotation_ai.get("key", ""),
                 "dt_updated_at": dt_now,

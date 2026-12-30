@@ -168,6 +168,9 @@ def test_auto_precise_explicit_inherited_and_disabled(tmp_path, monkeypatch):
         def __init__(self, rows):
             self.rows = rows
 
+        async def find_one(self, query):
+            return next((r for r in self.rows if r["str_project_path"] == query["str_project_path"]), None)
+
         async def find(self, *args):
             for row in self.rows:
                 yield row
@@ -216,3 +219,32 @@ def test_auto_precise_explicit_inherited_and_disabled(tmp_path, monkeypatch):
     he.cache_path(docs[folders[1]]["str_full_path"], "Stomach").unlink()
     asyncio.run(auto_ai._scan_and_infer_once())
     assert generated == ["Breast", "Stomach", "Stomach"]
+
+
+def test_precise_project_and_folder_choices(monkeypatch):
+    from app import project_utils as projects
+
+    task = {"model": he.MODEL, "variant": "Breast"}
+    project = dict(str_project_path="HnE(BR)", bool_project_ai_enabled=True)
+    folder = dict(str_rel_path="HnE(BR)/nested", list_tasks=[])
+    db = SimpleNamespace(project_infos=SimpleNamespace(find_one=AsyncMock(return_value=project),
+                                                       update_one=AsyncMock()))
+    monkeypatch.setattr(projects, "is_db_connected", lambda: True)
+    monkeypatch.setattr(projects, "get_db", lambda: db)
+
+    def save(tasks):
+        asyncio.run(projects.upsert_project_info(str_project_path="HnE(BR)",
+                    bool_project_ai_enabled=True, list_project_ai_tasks=tasks))
+        project.update(db.project_infos.update_one.call_args.args[1]["$set"])
+
+    assert projects.project_public_info(project)["project_ai_tasks"] == [task]
+    assert asyncio.run(projects.effective_folder_tasks(db, folder)) == [task]
+    save([])
+    assert projects.project_public_info(project)["project_ai_tasks"] == []
+    assert asyncio.run(projects.effective_folder_tasks(db, folder)) == []
+    save([task, {**task, "variant": "Stomach"}])
+    assert projects.project_public_info(project)["project_ai_tasks"] == [task]
+    assert asyncio.run(projects.effective_folder_tasks(db, folder)) == [task]
+    folder["bool_precise_he_configured"] = True
+    assert asyncio.run(projects.effective_folder_tasks(db, folder)) == []
+    assert projects.effective_project_tasks({**project, "str_project_path": "IHC"}) == []
