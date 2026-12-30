@@ -1,6 +1,7 @@
 """Precise H&E segmentation, separate from Quanti HE detection and its four-class model."""
 import base64
 from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
 import hashlib
 import io
 import json
@@ -77,11 +78,33 @@ def signature(source, organ):
 def cached(source, organ):
     try:
         data = json.loads(cache_path(source, organ).read_bytes())
-        if data.get("signature") == signature(source, organ):
+        if not isinstance(data, dict) or data.get("signature") != signature(source, organ):
+            return None
+        maps = data.get("heatmaps")
+        channels = ["All tumor", *(label for label, _ in CLASSES[organ][1:])]
+        if (data.get("downsample") == DOWNSAMPLE and isinstance(maps, dict)
+                and all(isinstance(maps.get(key), str) and maps[key] for key in channels)):
             return data
     except (OSError, ValueError):
         pass
     return None
+
+
+@lru_cache(maxsize=4096)
+def _has_valid_result(source, organ, source_signature, cache_revision):
+    # Keep only the verdict, never the multi-megabyte heatmaps, between scans.
+    return cached(source, organ) is not None
+
+
+def needs_inference(source, organ):
+    if organ_for(source) != organ or not Path(source).is_file():
+        return False
+    try:
+        stat = cache_path(source, organ).stat()
+        revision = (stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+        return not _has_valid_result(source, organ, tuple(signature(source, organ)), revision)
+    except OSError:
+        return True
 
 
 def load_model(organ):

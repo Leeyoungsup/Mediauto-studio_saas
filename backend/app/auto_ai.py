@@ -20,6 +20,7 @@ import uuid
 from pathlib import Path
 from typing import Optional
 
+from app.ai_pipelines import precise_he
 from app.ai_pipelines.dedup import (
     cache_has_current_detection_postprocess,
     processing_metadata,
@@ -218,7 +219,8 @@ async def _run_auto_inference(
     str_slide_id = slide_cache_key(str_full_path)
 
     # slide_manager text text open (text _open_and_generate text text text subset)
-    if slide_manager.get(str_slide_id) is None:
+    # Precise opens the source directly and closes it after segmentation.
+    if str_model != precise_he.MODEL and slide_manager.get(str_slide_id) is None:
         try:
             from app.cpu_layout import ai_executor
             await asyncio.get_running_loop().run_in_executor(
@@ -241,6 +243,8 @@ async def _run_auto_inference(
         "created_at": time.time(),
         "updated_at": time.time(),
     }
+    if str_model == precise_he.MODEL:
+        dict_initial["precise_slide"] = str_slide_id
     # text idle text + text. text task text text text text text abort.
     if not check_idle_and_reserve(str_task_id, dict_initial):
         print(f"[auto_ai] reserve aborted (activity detected) — skip {str_filename}")
@@ -252,6 +256,8 @@ async def _run_auto_inference(
             _run_labeling_assistance_task(
                 str_task_id, str_slide_id, str_full_path, dict_annotation_ai
             )
+        elif str_model == precise_he.MODEL:
+            precise_he.run(str_task_id, str_full_path, str_variant)
         elif str_model in ("Quanti HE", "HE-Fit"):
             ai_router._run_detection(str_task_id, str_slide_id, None, str_variant)
         elif str_model in ("Quanti PD-L1", "PD-Score"):
@@ -716,6 +722,15 @@ async def _prepare_selected_indexes_first(db, list_configs):
     return attempted
 
 
+def _with_precise_he(tasks, folder):
+    """Pair enabled HE collections with their heatmap without changing saved tasks."""
+    root = folder.replace("\\", "/").strip("/").split("/", 1)[0]
+    organ = precise_he.PROJECTS.get(root)
+    if not organ or any(task.get("model") == precise_he.MODEL for task in tasks):
+        return tasks
+    return [*tasks, {"model": precise_he.MODEL, "variant": organ}]
+
+
 async def _scan_and_infer_once() -> None:
     """1 text — text text folder config text text text text text text.
 
@@ -748,7 +763,10 @@ async def _scan_and_infer_once() -> None:
         str_cfg_path = (dict_cfg.get("str_rel_path") or "").replace("\\", "/").strip("/")
         set_explicit_paths.add(str_cfg_path)
         if dict_cfg.get("bool_enabled"):
-            list_configs.append(dict_cfg)
+            list_configs.append({
+                **dict_cfg,
+                "list_tasks": _with_precise_he(dict_cfg.get("list_tasks") or [], str_cfg_path),
+            })
 
     async for dict_project in db.project_infos.find({
         "$or": [
@@ -791,7 +809,8 @@ async def _scan_and_infer_once() -> None:
             list_configs.append({
                 "str_rel_path": str_rel_path,
                 "bool_enabled": True,
-                "list_tasks": list_tasks,
+                "list_tasks": (_with_precise_he(list_tasks, str_rel_path)
+                               if dict_project.get("bool_project_ai_enabled") else list_tasks),
                 "str_inherited_from_project": str_project_path,
             })
 
@@ -836,6 +855,14 @@ async def _scan_and_infer_once() -> None:
                         index_work = await _selected_assistance_index_work(db, dict_slide, dict_annotation_ai)
                         if index_work and (str_full_path, dict_annotation_ai["key"]) not in prepared_indexes:
                             list_candidates.append(index_work)
+            elif str_model == precise_he.MODEL:
+                # A Quanti result or a DB flag cannot establish heatmap availability.
+                dict_slides = await slide_store.list_slides_in_folder(str_rel_path)
+                list_candidates = []
+                for slide in dict_slides.values():
+                    source = slide.get("str_full_path")
+                    if source and await asyncio.to_thread(precise_he.needs_inference, source, str_variant):
+                        list_candidates.append(slide)
             elif str_model in ("VS IHC", "VS-IHC"):
                 try:
                     float_target_mpp = float(dict_task.get("target_mpp", 2.0))
